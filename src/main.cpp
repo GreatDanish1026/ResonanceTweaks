@@ -111,6 +111,7 @@ struct Option {
     bool reload = false;    // applied through the game's settings-changed path (see ApplyReload)
     bool restart = false;   // read by the game at startup only (Ray Reconstruction, see rr.h)
     bool entry = false;     // byte also written into the game's settings entry (see WriteBoth)
+    bool mgr = false;       // float field of the settings manager, not the settings struct
     // state
     bool set = false;       // overriding the game
     float value = 0;        // our value (stored representation)
@@ -169,6 +170,13 @@ static void BuildOptions() {
     AddToggle(1, L"SkinScattering", L"Skin scattering", 0xa4, L"Subsurface scattering on skin (SSSSS).");
     AddQuality(1, L"SkinScatteringQuality", L"Skin scattering quality", 0xa8, L"Not in the game's menu, which uses High.");
     AddToggle(1, L"ParallaxMapping", L"Parallax mapping", 0xac, L"Depth on ground and wall textures.");
+    {
+        Option o{1, L"Exposure", L"Exposure", L"Brightens or darkens the whole picture, in stops (EV). The game uses 0.",
+                 kFloat, tFloat, {0x494}, -2.0f, 2.0f, 0.1f};
+        o.fmt = L"%+.1f EV";
+        o.mgr = true;
+        g_opts.push_back(o);
+    }
 
     // Shadows
     {
@@ -242,7 +250,13 @@ static void BuildOptions() {
     g_opts.back().entry = true;
 }
 
+static uint8_t** g_mgrPtr;  // global holding the settings manager (FindReloadPath)
+
+// Fields of the settings manager itself (its {Video values, e.g. ExposureBias at +0x494).
+static uint8_t* Mgr() { return g_mgrPtr ? *g_mgrPtr : nullptr; }
+
 static float ReadField(const Option& o, int off) {
+    if (o.mgr) return *(float*)(Mgr() + off);  // ApplyOption checks Mgr() first
     switch (o.type) {
         case tByte: return (float)Rd<uint8_t>(off);
         case tInt: return (float)Rd<int>(off);
@@ -250,6 +264,7 @@ static float ReadField(const Option& o, int off) {
     }
 }
 static void WriteField(const Option& o, int off, float v) {
+    if (o.mgr) { *(float*)(Mgr() + off) = v; return; }
     switch (o.type) {
         case tByte: Wr<uint8_t>(off, (uint8_t)(v != 0)); break;
         case tInt: Wr<int>(off, (int)lroundf(v)); break;
@@ -299,12 +314,13 @@ static void WriteBoth(const Option& o, float v) {
 static void SetNative(Option& o, float v) {
     bool changed = !o.haveNative || fabsf(o.native - v) > 1e-4f;
     o.native = v, o.haveNative = true;
-    if (changed && o.entry) SaveNative(o);
+    if (changed && (o.entry || o.mgr)) SaveNative(o);
 }
 
 static void ApplyOption(Option& o) {
     if (o.reload) return;  // ApplyReload
     if (o.restart) { o.native = g_rrSession, o.haveNative = true; return; }
+    if (o.mgr && !Mgr()) return;
     float cur = ReadField(o, o.offs[0]);
     if (!o.set) {
         if (o.haveNative && !std::isnan(o.written)) {  // just released: give the game its value back
@@ -337,7 +353,6 @@ static void ApplyOption(Option& o) {
 // once the game has consumed it the entry gets the game's own values back (so the game's
 // settings file is not changed by our overrides).
 
-static uint8_t** g_mgrPtr;       // global holding the settings manager
 static uint8_t** g_dirtyObjPtr;  // global holding the object with the settings-changed byte
 static uint32_t g_dirtyOff;
 static volatile DWORD g_lastChange;
@@ -468,7 +483,7 @@ static void LoadIni() {
         o.value = v;
     }
     for (auto& o : g_opts) {  // the game's own value of reload options, if we have seen it
-        if (!o.reload && !o.entry) continue;
+        if (!o.reload && !o.entry && !o.mgr) continue;
         wchar_t buf[64];
         GetPrivateProfileStringW(L"Game", o.key, L"", buf, 64, g_ini);
         if (buf[0]) o.native = (float)_wtof(buf), o.haveNative = true;

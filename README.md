@@ -40,7 +40,7 @@ sharpening, color grading, eye adaptation.
 
 Ambient occlusion (with full resolution and quality), contact shadows, screen-space reflections (with full
 resolution and quality), volumetric lights, volumetric fog (off in all of the game's presets), light shafts, skin
-scattering (quality isn't in the game's menu), parallax mapping.
+scattering (quality isn't in the game's menu), parallax mapping, exposure (−2 to +2 EV, live).
 
 ### Shadows
 
