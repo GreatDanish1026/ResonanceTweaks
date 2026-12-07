@@ -110,8 +110,9 @@ struct Option {
     const wchar_t* fmt = L"%.2f";       // kFloat display
     bool reload = false;    // applied through the game's settings-changed path (see ApplyReload)
     bool restart = false;   // read by the game at startup only (Ray Reconstruction, see rr.h)
-    bool entry = false;     // byte also written into the game's settings entry (see WriteBoth)
+    bool entry = false;     // also written into the game's settings entry (see WriteBoth)
     bool mgr = false;       // float field of the settings manager, not the settings struct
+    bool preset = false;    // the preset chooser (sets other options; see ApplyPreset)
     // state
     bool set = false;       // overriding the game
     float value = 0;        // our value (stored representation)
@@ -123,8 +124,33 @@ struct Option {
 static const wchar_t* kQuality[] = {L"Low", L"Medium", L"High", L"Ultra"};
 static std::vector<Option> g_opts;
 static SRWLOCK g_optLock = SRWLOCK_INIT;
-static const wchar_t* kPages[] = {L"Effects", L"Lighting", L"Shadows", L"Detail", L"Ray tracing"};
-static const int kPageCount = 5;
+static const wchar_t* kPages[] = {L"Presets", L"Effects", L"Lighting", L"Shadows", L"Detail", L"Ray tracing"};
+static const int kPageCount = 6;
+
+// Quality presets: overrides for the listed options; every other preset option goes back to the
+// game. Look-and-taste options (effects, exposure) and Ray Reconstruction are never touched.
+struct Preset {
+    const wchar_t* name;
+    std::vector<std::pair<const wchar_t*, float>> vals;
+};
+static const Preset kPresets[] = {
+    {L"Game", {}},
+    // Measured 2026-12-07 (4K, DLSS Quality + RR, RTX 5080): Game 17.2 ms, Ultra+ 21.7 ms,
+    // Cinematic 24.7 ms. 8K shadow maps alone are about +2.3 ms over 4K.
+    {L"Ultra+", {{L"ShadowMapSize", 8192.f}, {L"SunShadowCulling", 0.05f}, {L"LocalShadowCulling", 0.01f},
+                 {L"AOFullRes", 1.f}, {L"AOQuality", 3.f}, {L"SSRHalfRes", 0.f}, {L"SSRQuality", 3.f},
+                 {L"VolumetricFog", 1.f}, {L"VolumetricFogQuality", 3.f}, {L"VolumetricLightQuality", 3.f},
+                 {L"LightShaftQuality", 3.f}, {L"ContactShadowQuality", 3.f}, {L"SkinScatteringQuality", 3.f},
+                 {L"DrawDistance", 3.0f}, {L"FoliageDrawDistance", 3.0f}, {L"TerrainDetail", 1.5f},
+                 {L"ParallaxDistance", 11.0f}}},
+    {L"Cinematic", {{L"ShadowMapSize", 8192.f}, {L"SunShadowCulling", 0.f}, {L"LocalShadowCulling", 0.f},
+                    {L"AOFullRes", 1.f}, {L"AOQuality", 3.f}, {L"SSRHalfRes", 0.f}, {L"SSRQuality", 3.f},
+                    {L"VolumetricFog", 1.f}, {L"VolumetricFogQuality", 3.f}, {L"VolumetricLightQuality", 3.f},
+                    {L"LightShaftQuality", 3.f}, {L"ContactShadowQuality", 3.f}, {L"SkinScatteringQuality", 3.f},
+                    {L"DrawDistance", 4.0f}, {L"FoliageDrawDistance", 4.0f}, {L"TerrainDetail", 2.0f},
+                    {L"ParallaxDistance", 15.0f}, {L"RTShadows", 1.f}}},
+};
+static const int kPresetCount = 3;
 static bool g_rrSession;  // Ray Reconstruction active this session (rr.h)
 static bool g_rrFilesOk;  // its files are next to the game
 
@@ -139,39 +165,51 @@ static void AddQuality(int page, const wchar_t* key, const wchar_t* label, int o
 }
 
 static void BuildOptions() {
+    // Presets
+    {
+        Option o{0, L"Preset", L"Quality preset",
+                 L"Ultra+ (about 25% slower): 8K shadow maps, full-res AO and reflections, volumetric fog, all at Ultra, 3x draw distance. "
+                 L"Cinematic (about 45% slower): adds no shadow culling, 4x draw distance, more terrain detail, ray-traced shadows. "
+                 L"Effects, exposure and Ray Reconstruction are left alone.",
+                 kChoice, tInt, {}};
+        for (const auto& p : kPresets) o.names.push_back(p.name);
+        o.preset = true;
+        g_opts.push_back(o);
+    }
+
     // Effects (post-process switches; off removes the effect where the scene uses it)
-    AddToggle(0, L"DepthOfField", L"Depth of field", 0xb0, L"Blur outside the focus distance, mostly in cutscenes.");
-    AddToggle(0, L"MotionBlur", L"Motion blur", 0xb8, L"Blur from camera and object movement.");
-    AddToggle(0, L"FilmGrain", L"Film grain", 0xc8, L"Fine noise over the image.");
-    AddToggle(0, L"Vignette", L"Vignette", 0xc9, L"Darkened screen edges.");
-    AddToggle(0, L"LensFlare", L"Lens flare", 0xc7, L"Streaks and ghosts from bright lights.");
-    AddToggle(0, L"LensDirt", L"Lens dirt", 0xc6, L"Dirt on the lens lit by bright lights.");
-    AddToggle(0, L"ChromaticAberration", L"Chromatic aberration", 0xc4, L"Colour fringes towards the screen edges.");
-    AddToggle(0, L"LensDistortion", L"Lens distortion", 0xc5, L"Barrel distortion towards the screen edges.");
-    AddToggle(0, L"Sharpen", L"Sharpening", 0xc3, L"The game's own sharpening pass.");
-    AddToggle(0, L"ColorGrading", L"Color grading", 0xc2, L"The game's colour and contrast look. Off is very flat.");
-    AddToggle(0, L"EyeAdaptation", L"Eye adaptation", 0xc1, L"Exposure that adjusts to bright and dark areas. Off can over- or under-expose.");
+    AddToggle(1, L"DepthOfField", L"Depth of field", 0xb0, L"Blur outside the focus distance, mostly in cutscenes.");
+    AddToggle(1, L"MotionBlur", L"Motion blur", 0xb8, L"Blur from camera and object movement.");
+    AddToggle(1, L"FilmGrain", L"Film grain", 0xc8, L"Fine noise over the image.");
+    AddToggle(1, L"Vignette", L"Vignette", 0xc9, L"Darkened screen edges.");
+    AddToggle(1, L"LensFlare", L"Lens flare", 0xc7, L"Streaks and ghosts from bright lights.");
+    AddToggle(1, L"LensDirt", L"Lens dirt", 0xc6, L"Dirt on the lens lit by bright lights.");
+    AddToggle(1, L"ChromaticAberration", L"Chromatic aberration", 0xc4, L"Colour fringes towards the screen edges.");
+    AddToggle(1, L"LensDistortion", L"Lens distortion", 0xc5, L"Barrel distortion towards the screen edges.");
+    AddToggle(1, L"Sharpen", L"Sharpening", 0xc3, L"The game's own sharpening pass.");
+    AddToggle(1, L"ColorGrading", L"Color grading", 0xc2, L"The game's colour and contrast look. Off is very flat.");
+    AddToggle(1, L"EyeAdaptation", L"Eye adaptation", 0xc1, L"Exposure that adjusts to bright and dark areas. Off can over- or under-expose.");
 
     // Lighting
-    AddToggle(1, L"AmbientOcclusion", L"Ambient occlusion", 0x98, L"Shading in corners and under objects (SSAO).");
-    AddToggle(1, L"AOFullRes", L"AO at full resolution", 0x99, L"Renders ambient occlusion at full instead of half resolution. Finer, costs a little.");
-    AddQuality(1, L"AOQuality", L"AO quality", 0x9c, L"Ambient occlusion sample quality.");
-    AddToggle(1, L"ContactShadows", L"Contact shadows", 0x5c, L"Small shadows where objects meet surfaces.");
-    AddQuality(1, L"ContactShadowQuality", L"Contact shadow quality", 0x60, L"Contact shadow ray quality.");
-    AddToggle(1, L"Reflections", L"Screen-space reflections", 0x90, L"Reflections of what is on screen (water, wet floors).");
-    AddToggle(1, L"SSRHalfRes", L"Reflections at half resolution", 0x91, L"Off renders reflections at full resolution.");
-    AddQuality(1, L"SSRQuality", L"Reflection quality", 0x94, L"Screen-space reflection quality.");
-    AddToggle(1, L"VolumetricLights", L"Volumetric lights", 0x70, L"Light scattering in the air around lamps and torches.");
-    AddQuality(1, L"VolumetricLightQuality", L"Volumetric light quality", 0x74, L"Volumetric light resolution and samples.");
-    AddToggle(1, L"VolumetricFog", L"Volumetric fog", 0x78, L"Fog volumes that catch light. Off in the game's menu presets; scenes without fog volumes do not change.");
-    AddQuality(1, L"VolumetricFogQuality", L"Volumetric fog quality", 0x7c, L"Volumetric fog resolution and samples.");
-    AddToggle(1, L"LightShafts", L"Light shafts", 0x84, L"Screen-space sun shafts.");
-    AddQuality(1, L"LightShaftQuality", L"Light shaft quality", 0x88, L"Light shaft samples.");
-    AddToggle(1, L"SkinScattering", L"Skin scattering", 0xa4, L"Subsurface scattering on skin (SSSSS).");
-    AddQuality(1, L"SkinScatteringQuality", L"Skin scattering quality", 0xa8, L"Not in the game's menu, which uses High.");
-    AddToggle(1, L"ParallaxMapping", L"Parallax mapping", 0xac, L"Depth on ground and wall textures.");
+    AddToggle(2, L"AmbientOcclusion", L"Ambient occlusion", 0x98, L"Shading in corners and under objects (SSAO).");
+    AddToggle(2, L"AOFullRes", L"AO at full resolution", 0x99, L"Renders ambient occlusion at full instead of half resolution. Finer, costs a little.");
+    AddQuality(2, L"AOQuality", L"AO quality", 0x9c, L"Ambient occlusion sample quality.");
+    AddToggle(2, L"ContactShadows", L"Contact shadows", 0x5c, L"Small shadows where objects meet surfaces.");
+    AddQuality(2, L"ContactShadowQuality", L"Contact shadow quality", 0x60, L"Contact shadow ray quality.");
+    AddToggle(2, L"Reflections", L"Screen-space reflections", 0x90, L"Reflections of what is on screen (water, wet floors).");
+    AddToggle(2, L"SSRHalfRes", L"Reflections at half resolution", 0x91, L"Off renders reflections at full resolution.");
+    AddQuality(2, L"SSRQuality", L"Reflection quality", 0x94, L"Screen-space reflection quality.");
+    AddToggle(2, L"VolumetricLights", L"Volumetric lights", 0x70, L"Light scattering in the air around lamps and torches.");
+    AddQuality(2, L"VolumetricLightQuality", L"Volumetric light quality", 0x74, L"Volumetric light resolution and samples.");
+    AddToggle(2, L"VolumetricFog", L"Volumetric fog", 0x78, L"Fog volumes that catch light. Off in the game's menu presets; scenes without fog volumes do not change.");
+    AddQuality(2, L"VolumetricFogQuality", L"Volumetric fog quality", 0x7c, L"Volumetric fog resolution and samples.");
+    AddToggle(2, L"LightShafts", L"Light shafts", 0x84, L"Screen-space sun shafts.");
+    AddQuality(2, L"LightShaftQuality", L"Light shaft quality", 0x88, L"Light shaft samples.");
+    AddToggle(2, L"SkinScattering", L"Skin scattering", 0xa4, L"Subsurface scattering on skin (SSSSS).");
+    AddQuality(2, L"SkinScatteringQuality", L"Skin scattering quality", 0xa8, L"Not in the game's menu, which uses High.");
+    AddToggle(2, L"ParallaxMapping", L"Parallax mapping", 0xac, L"Depth on ground and wall textures.");
     {
-        Option o{1, L"Exposure", L"Exposure", L"Brightens or darkens the whole picture, in stops (EV). The game uses 0.",
+        Option o{2, L"Exposure", L"Exposure", L"Brightens or darkens the whole picture, in stops (EV). The game uses 0.",
                  kFloat, tFloat, {0x494}, -2.0f, 2.0f, 0.1f};
         o.fmt = L"%+.1f EV";
         o.mgr = true;
@@ -180,26 +218,26 @@ static void BuildOptions() {
 
     // Shadows
     {
-        Option o{2, L"ShadowMapSize", L"Shadow map resolution", L"Sun shadow map size per cascade. Ultra in the game is 2048. 8192 uses a lot of VRAM.",
+        Option o{3, L"ShadowMapSize", L"Shadow map resolution", L"Sun shadow map size per cascade. Ultra in the game is 2048. 8192 uses a lot of VRAM.",
                  kChoice, tInt, {0x3c}};
         o.names = {L"512", L"1024", L"2048", L"4096", L"8192"};
         o.values = {512, 1024, 2048, 4096, 8192};
         g_opts.push_back(o);
     }
     {
-        Option o{2, L"ShadowCascades", L"Shadow cascades", L"Number of sun shadow cascades (distance bands). The game uses 4.",
+        Option o{3, L"ShadowCascades", L"Shadow cascades", L"Number of sun shadow cascades (distance bands). The game uses 4.",
                  kChoice, tInt, {0x38}};
         o.names = {L"1", L"2", L"3", L"4"};
         o.values = {1, 2, 3, 4};
         g_opts.push_back(o);
     }
     {
-        Option o{2, L"SunShadowCulling", L"Sun shadow culling", L"Objects contributing less than this are left out of sun shadows. Lower keeps more small shadow casters. The game uses 0.10.",
+        Option o{3, L"SunShadowCulling", L"Sun shadow culling", L"Objects contributing less than this are left out of sun shadows. Lower keeps more small shadow casters. The game uses 0.10.",
                  kFloat, tFloat, {0x40, 0x44, 0x48, 0x4c}, 0.0f, 0.2f, 0.01f};
         g_opts.push_back(o);
     }
     {
-        Option o{2, L"LocalShadowCulling", L"Local light shadow culling", L"Same for lamps and torches. The game uses 0.02.",
+        Option o{3, L"LocalShadowCulling", L"Local light shadow culling", L"Same for lamps and torches. The game uses 0.02.",
                  kFloat, tFloat, {0x50}, 0.0f, 0.1f, 0.005f};
         o.fmt = L"%.3f";
         g_opts.push_back(o);
@@ -208,27 +246,27 @@ static void BuildOptions() {
     // Detail: baked into objects when they load, so these go through the game's own
     // settings-changed path (ApplyReload), which rebuilds them live.
     {
-        Option o{3, L"DrawDistance", L"Object draw distance", L"Detail and fade distance for objects. Ultra is 2.0. Applies after a short refresh.",
+        Option o{4, L"DrawDistance", L"Object draw distance", L"Detail and fade distance for objects. Ultra is 2.0. Applies after a short refresh.",
                  kFloat, tFloat, {0x8, 0xc}, 0.2f, 5.0f, 0.1f};
         o.fmt = L"%.1fx";
         o.reload = true;
         g_opts.push_back(o);
     }
     {
-        Option o{3, L"FoliageDrawDistance", L"Foliage draw distance", L"Detail and fade distance for mass-placed objects such as plants and ivy. Ultra is 2.0.",
+        Option o{4, L"FoliageDrawDistance", L"Foliage draw distance", L"Detail and fade distance for mass-placed objects such as plants and ivy. Ultra is 2.0.",
                  kFloat, tFloat, {0x10, 0x14}, 0.2f, 5.0f, 0.1f};
         o.fmt = L"%.1fx";
         o.reload = true;
         g_opts.push_back(o);
     }
     {
-        Option o{3, L"TerrainDetail", L"Terrain detail", L"Terrain level-of-detail factor. The game uses 1.0.",
+        Option o{4, L"TerrainDetail", L"Terrain detail", L"Terrain level-of-detail factor. The game uses 1.0.",
                  kFloat, tFloat, {0x20}, 0.25f, 4.0f, 0.25f};
         o.reload = true;
         g_opts.push_back(o);
     }
     {
-        Option o{3, L"ParallaxDistance", L"Parallax fine distance", L"Distance (m) with extra parallax subdivision. The game uses 7.5.",
+        Option o{4, L"ParallaxDistance", L"Parallax fine distance", L"Distance (m) with extra parallax subdivision. The game uses 7.5.",
                  kFloat, tFloat, {0x28}, 0.0f, 15.0f, 0.5f};
         o.fmt = L"%.1f m";
         o.reload = true;
@@ -239,15 +277,17 @@ static void BuildOptions() {
     // (+0x82) switches, but this build has no passes for them: they only feed "is any RT on"
     // checks and acceleration-structure flags (no image or cost change), so they are left out.
     {
-        Option o{4, L"RayReconstruction", L"DLSS Ray Reconstruction",
+        Option o{5, L"RayReconstruction", L"DLSS Ray Reconstruction",
                  L"The game's own Ray Reconstruction mode (not in its menu): DLSS with NVIDIA's AI denoiser. Cleaner ray-traced shadows and a more stable image; costs about 10 fps at 4K. Applies the next time the game starts. On replaces the game's anti-aliasing choice; Off goes back to it.",
                  kToggle, tByte, {}};
         o.restart = true;
         g_opts.push_back(o);
     }
-    AddToggle(4, L"RTShadows", L"Ray-traced shadows", 0x80,
+    AddToggle(5, L"RTShadows", L"Ray-traced shadows", 0x80,
               L"Ray-traced sun and light shadows (the game's own option); also switches ambient occlusion to ray-traced AO. Best with Ray Reconstruction on. Heavy: about -15 fps at 4K.");
-    g_opts.back().entry = true;
+
+    // Every plain settings-struct option also goes into the game's settings entry (WriteBoth).
+    for (auto& o : g_opts) o.entry = !o.reload && !o.restart && !o.preset && !o.mgr;
 }
 
 static uint8_t** g_mgrPtr;  // global holding the settings manager (FindReloadPath)
@@ -273,7 +313,10 @@ static void WriteField(const Option& o, int off, float v) {
 }
 
 static int ChoiceIndex(const Option& o, float v) {
-    if (o.values.empty()) return (int)lroundf(v);
+    if (o.values.empty()) {
+        int n = (int)o.names.size(), i = (int)lroundf(v);
+        return i < 0 ? 0 : i >= n ? n - 1 : i;
+    }
     int best = 0;
     for (int i = 0; i < (int)o.values.size(); ++i)
         if (fabsf(o.values[i] - v) < fabsf(o.values[best] - v)) best = i;
@@ -288,26 +331,75 @@ static float ChoiceValue(const Option& o, int i) {
 // Called under g_optLock. Keeps native up to date and writes our overrides.
 static uint8_t* SavedEntry();
 static void SaveNative(const Option& o);
+static void SaveOption(const Option& o);
 
-// Byte options the game keeps re-copying from its settings entry (see the settings-changed path
-// below) are written there too; the entry is saved to ENGINESETTINGS, so the game's own value
-// is kept in the ini ([Game]).
-static int ReadEntryByte(int off) {
-    __try {
-        if (uint8_t* e = SavedEntry()) return e[off];
-    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+// ---------------------------------------------------------------- presets (under g_optLock)
+
+static const float* PresetValue(const Preset& p, const wchar_t* key) {
+    for (const auto& kv : p.vals)
+        if (!wcscmp(kv.first, key)) return &kv.second;
+    return nullptr;
+}
+static bool InAnyPreset(const wchar_t* key) {
+    for (const auto& p : kPresets)
+        if (PresetValue(p, key)) return true;
+    return false;
+}
+// The preset the current overrides amount to, or -1 (Custom).
+static int CurrentPreset() {
+    for (int i = 0; i < kPresetCount; ++i) {
+        bool match = true;
+        for (const auto& o : g_opts) {
+            if (!InAnyPreset(o.key)) continue;
+            const float* v = PresetValue(kPresets[i], o.key);
+            if (v ? !(o.set && fabsf(o.value - *v) < 1e-3f) : o.set) { match = false; break; }
+        }
+        if (match) return i;
+    }
     return -1;
 }
-static void WriteEntryByte(int off, uint8_t v) {
+static void ApplyPreset(int i) {
+    for (auto& o : g_opts) {
+        if (!InAnyPreset(o.key)) continue;
+        const float* v = PresetValue(kPresets[i], o.key);
+        o.set = v != nullptr;
+        if (v) o.value = *v;
+        SaveOption(o);
+    }
+}
+
+// The live struct is a copy of the game's settings entry, and the game copies the entry back
+// over it whenever the two differ (see the settings-changed path below), so settings-struct
+// options are written to both. The entry is saved to ENGINESETTINGS, so the game's own value is
+// kept in the ini ([Game]).
+static float ReadEntry(Type t, int off) {
     __try {
-        if (uint8_t* e = SavedEntry()) e[off] = v;
+        if (uint8_t* e = SavedEntry()) {
+            switch (t) {
+                case tByte: return (float)e[off];
+                case tInt: return (float)*(int*)(e + off);
+                default: return *(float*)(e + off);
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return NAN;
+}
+static void WriteEntry(Type t, int off, float v) {
+    __try {
+        if (uint8_t* e = SavedEntry()) {
+            switch (t) {
+                case tByte: e[off] = (uint8_t)(v != 0); break;
+                case tInt: *(int*)(e + off) = (int)lroundf(v); break;
+                default: *(float*)(e + off) = v; break;
+            }
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
 static void WriteBoth(const Option& o, float v) {
     for (int off : o.offs) {
         WriteField(o, off, v);
-        if (o.entry) WriteEntryByte(off, (uint8_t)(v != 0));
+        if (o.entry) WriteEntry(o.type, off, v);
     }
 }
 
@@ -317,11 +409,23 @@ static void SetNative(Option& o, float v) {
     if (changed && (o.entry || o.mgr)) SaveNative(o);
 }
 
+// The game's current value. For struct options that is the settings entry: the game loads
+// ENGINESETTINGS into it at once, but the live struct holds startup defaults until the game
+// copies the entry over it (seconds later, when its window appears).
+static float CurrentValue(const Option& o) {
+    if (o.entry) {
+        float e = ReadEntry(o.type, o.offs[0]);
+        if (!std::isnan(e)) return e;
+    }
+    return ReadField(o, o.offs[0]);
+}
+
 static void ApplyOption(Option& o) {
     if (o.reload) return;  // ApplyReload
     if (o.restart) { o.native = g_rrSession, o.haveNative = true; return; }
+    if (o.preset) { o.native = (float)CurrentPreset(), o.haveNative = true; return; }
     if (o.mgr && !Mgr()) return;
-    float cur = ReadField(o, o.offs[0]);
+    float cur = CurrentValue(o);
     if (!o.set) {
         if (o.haveNative && !std::isnan(o.written)) {  // just released: give the game its value back
             WriteBoth(o, o.native);
@@ -336,11 +440,11 @@ static void ApplyOption(Option& o) {
     bool differs = false;
     for (int off : o.offs) {
         differs |= fabsf(ReadField(o, off) - o.value) > 1e-4f;
-        if (o.entry) { int e = ReadEntryByte(off); differs |= e >= 0 && e != (o.value != 0); }
+        if (o.entry) { float e = ReadEntry(o.type, off); differs |= !std::isnan(e) && fabsf(e - o.value) > 1e-4f; }
     }
     if (differs || std::isnan(o.written)) {
         WriteBoth(o, o.value);
-        o.written = ReadField(o, o.offs[0]);
+        o.written = CurrentValue(o);
     }
 }
 
@@ -621,14 +725,20 @@ static void Paint(HDC dc) {
         RECT l = r; l.left += S(12);
         text(o.label, l, cText, g_fBody, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         float shown = o.set ? o.value : o.native;
-        std::wstring val = o.haveNative || o.set ? ValueText(o, shown) : L"-";
+        std::wstring val = o.preset ? L"" : o.haveNative || o.set ? ValueText(o, shown) : L"-";  // preset: below
         if (!o.set) val = L"Game (" + val + L")";
         if (o.restart) {
             if (!g_rrFilesOk) val = L"Files missing";
             else if ((shown != 0) != g_rrSession) val += L"  \x2022 restart";
         }
+        bool hot = o.set;
+        if (o.preset) {
+            int p = CurrentPreset();
+            val = p < 0 ? L"Custom" : kPresets[p].name;
+            hot = p != 0;
+        }
         RECT vr = r; vr.right -= S(40); vr.left = r.left + S(330);
-        text(val, vr, o.set ? cSet : cDim, g_fBody, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        text(val, vr, hot ? cSet : cDim, g_fBody, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         if (v == g_sel) {
             text(L"\x25C2", RECT{vr.left - S(4), r.top, vr.left + S(20), r.bottom}, cGold, g_fBody, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             text(L"\x25B8", RECT{vr.right - S(20), r.top, vr.right + S(4), r.bottom}, cGold, g_fBody, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
@@ -660,6 +770,17 @@ static void Change(int dir) {  // dir -1/+1 changes, 0 resets to game
     auto rows = PageRows();
     if (g_sel < 0 || g_sel >= (int)rows.size()) { ReleaseSRWLockExclusive(&g_optLock); return; }
     Option& o = g_opts[rows[g_sel]];
+    if (o.preset) {
+        int cur = CurrentPreset();
+        int next = dir == 0 ? 0 : cur < 0 ? (dir > 0 ? 1 : 0) : (std::max)(0, (std::min)(kPresetCount - 1, cur + dir));
+        ApplyPreset(next);
+        o.native = (float)next;
+        g_lastChange = GetTickCount();
+        Log("preset %ls", kPresets[next].name);
+        ReleaseSRWLockExclusive(&g_optLock);
+        InvalidateRect(g_panel, nullptr, FALSE);
+        return;
+    }
     if (dir == 0) {
         o.set = false;
     } else {

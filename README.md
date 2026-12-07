@@ -31,6 +31,18 @@ Don't run it together with another settings ASI that also uses F1.
 The game pauses while its window doesn't have focus, so the panel draws over it without taking focus, and keys
 pressed while it is open don't reach the game.
 
+### Presets
+
+| Preset | Cost* | |
+| --- | --- | --- |
+| Game | | The game's own settings |
+| Ultra+ | about 25% | 8K shadow maps, less shadow culling, full-resolution AO and reflections, volumetric fog, every quality at Ultra, 3x draw distance, more terrain and parallax detail |
+| Cinematic | about 45% | Ultra+ plus no shadow culling, 4x draw distance, more terrain and parallax detail again, ray-traced shadows |
+
+\* Frame time at 4K with DLSS Quality and Ray Reconstruction on an RTX 5080 (Game 17.2 ms, Ultra+ 21.7 ms, Cinematic
+24.7 ms). Presets leave effects, exposure and Ray Reconstruction alone. Changing any option afterwards shows
+`Custom`.
+
 ### Effects
 
 Depth of field, motion blur, film grain, vignette, lens flare, lens dirt, chromatic aberration, lens distortion,
@@ -70,8 +82,8 @@ foliage, terrain, buildings) is already in it by default.
 ## Settings file
 
 `ResonanceTweaks.ini` next to the ASI. `[Settings]` holds your overrides; anything not listed is left to the game.
-`[Game]` remembers the game's own values of the options it saves to its settings file (draw distances, ray-traced
-shadows, the anti-aliasing mode to go back to when Ray Reconstruction is switched off).
+`[Game]` remembers the game's own value of each option (the game saves overridden values to its settings file too),
+and the anti-aliasing mode to go back to when Ray Reconstruction is switched off.
 
 Ray Reconstruction works by setting `AntiAliasing DLSSD` in
 `%APPDATA%\Resonance A Plague Tale Legacy\ENGINESETTINGS` before the game reads it. Switching it off puts the previous
