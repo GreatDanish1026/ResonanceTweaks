@@ -246,7 +246,7 @@ static void BuildOptions() {
         g_opts.push_back(o);
     }
     AddToggle(4, L"RTShadows", L"Ray-traced shadows", 0x80,
-              L"Ray-traced sun and light shadows (the game's own option). Best with Ray Reconstruction on. Heavy: about -15 fps at 4K.");
+              L"Ray-traced sun and light shadows (the game's own option); also switches ambient occlusion to ray-traced AO. Best with Ray Reconstruction on. Heavy: about -15 fps at 4K.");
     g_opts.back().entry = true;
 }
 

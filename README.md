@@ -61,10 +61,11 @@ rebuilds them live within a couple of seconds.
 | Option | |
 | --- | --- |
 | DLSS Ray Reconstruction | The game has a Ray Reconstruction mode that its menu doesn't show. On: DLSS with NVIDIA's AI denoiser, cleaner ray-traced shadows and a steadier image (about 10 fps at 4K on an RTX 5080). Applies at the next game start (the row says `restart`). Needs an NVIDIA RTX card and the two DLLs above. |
-| Ray-traced shadows | The game's own option, live. Best with Ray Reconstruction. Heavy: about 15 fps at 4K. |
+| Ray-traced shadows | The game's own option, live. Also switches ambient occlusion to ray-traced AO, and covers lamps and torches as well as the sun. Best with Ray Reconstruction. Heavy: about 15 fps at 4K. |
 
 The game's settings also have switches for ray-traced reflections and RTGI, but this version of the game has nothing
-that renders them, so they aren't offered.
+that renders them, so they aren't offered. Everything that can go into the ray-traced scene (characters,
+foliage, terrain, buildings) is already in it by default.
 
 ## Settings file
 
