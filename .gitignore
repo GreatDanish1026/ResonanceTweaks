@@ -1,0 +1,17 @@
+# Build output (rebuild with build.ps1)
+bin/
+*.pdb
+*.ilk
+
+# NVIDIA binaries: kept locally in third_party/nvidia, shipped in the release zip only
+*.dll
+downloads/
+
+# Local test material
+backup/
+shots/
+__pycache__/
+mark.txt
+xref_*.txt
+reader_dis.txt
+writer_dis.txt

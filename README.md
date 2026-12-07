@@ -1,0 +1,92 @@
+# ResonanceTweaks
+
+An ASI add-on for **Resonance: A Plague Tale Legacy** with an in-game panel (**F1**). It changes graphics settings the
+game's menu doesn't offer, most of them live, and turns on the game's hidden **DLSS Ray Reconstruction** mode.
+
+Everything is read from the running game; no game files are patched. The only file it edits is the game's own
+settings file, for Ray Reconstruction (see below).
+
+## Install
+
+1. An ASI loader must be next to `Resonance.exe`, for example `version.dll` from
+   [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) (x64).
+2. Copy everything in the zip next to `Resonance.exe`:
+   - `ResonanceTweaks.asi`: the add-on;
+   - `sl.dlss_d.dll` and `nvngx_dlssd.dll`: the NVIDIA files Ray Reconstruction needs, which the game doesn't ship.
+     Leave them out if you won't use Ray Reconstruction.
+3. Start the game and press **F1**.
+
+Don't run it together with another settings ASI that also uses F1.
+
+## The panel
+
+| Key | |
+| --- | --- |
+| F1 / Esc | Open / close |
+| Up / Down | Choose an option |
+| Left / Right, Enter, Space, click | Change it |
+| Backspace / Delete, right-click | Give it back to the game (shown as `Game (...)`) |
+| Q / E, Tab, PgUp / PgDn | Page |
+
+The game pauses while its window doesn't have focus, so the panel draws over it without taking focus, and keys
+pressed while it is open don't reach the game.
+
+### Effects
+
+Depth of field, motion blur, film grain, vignette, lens flare, lens dirt, chromatic aberration, lens distortion,
+sharpening, color grading, eye adaptation.
+
+### Lighting
+
+Ambient occlusion (with full resolution and quality), contact shadows, screen-space reflections (with full
+resolution and quality), volumetric lights, volumetric fog (off in all of the game's presets), light shafts, skin
+scattering (quality isn't in the game's menu), parallax mapping.
+
+### Shadows
+
+| Option | |
+| --- | --- |
+| Shadow map resolution | 512 to 8192 per cascade (the game's Ultra is 2048) |
+| Shadow cascades | 1 to 4 |
+| Sun / local light shadow culling | Lower keeps smaller objects in shadows |
+
+### Detail
+
+Object draw distance, foliage draw distance (0.2x to 5x; Ultra is 2x), terrain detail, parallax fine distance. These
+are baked into objects when they load, so the add-on hands them to the game's own settings path and the game
+rebuilds them live within a couple of seconds.
+
+### Ray tracing
+
+| Option | |
+| --- | --- |
+| DLSS Ray Reconstruction | The game has a Ray Reconstruction mode that its menu doesn't show. On: DLSS with NVIDIA's AI denoiser, cleaner ray-traced shadows and a steadier image (about 10 fps at 4K on an RTX 5080). Applies at the next game start (the row says `restart`). Needs an NVIDIA RTX card and the two DLLs above. |
+| Ray-traced shadows | The game's own option, live. Best with Ray Reconstruction. Heavy: about 15 fps at 4K. |
+
+The game's settings also have switches for ray-traced reflections and RTGI, but this version of the game has nothing
+that renders them, so they aren't offered.
+
+## Settings file
+
+`ResonanceTweaks.ini` next to the ASI. `[Settings]` holds your overrides; anything not listed is left to the game.
+`[Game]` remembers the game's own values of the options it saves to its settings file (draw distances, ray-traced
+shadows, the anti-aliasing mode to go back to when Ray Reconstruction is switched off).
+
+Ray Reconstruction works by setting `AntiAliasing DLSSD` in
+`%APPDATA%\Resonance A Plague Tale Legacy\ENGINESETTINGS` before the game reads it. Switching it off puts the previous
+mode back.
+
+## Diagnostics
+
+`ResonanceTweaks.log` next to the game's exe.
+
+## Building
+
+`.\build.ps1` (Visual Studio 2022+ with the C++ x64 tools). `-Install` copies the ASI into the game folder (game
+closed), `-Package` makes the release zip in `bin\release`. `tools\` has the Python scripts used to map the game's
+settings.
+
+## License
+
+MIT, see `LICENSE`. Third-party parts (MinHook, NVIDIA Streamline and DLSS files) are listed in
+`THIRD_PARTY_NOTICES.txt`.
