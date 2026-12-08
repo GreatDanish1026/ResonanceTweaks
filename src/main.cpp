@@ -319,7 +319,8 @@ static void BuildOptions() {
     {
         Option o{5, L"RTGI", L"Ray-traced GI",
                  L"The game's hidden Photon GI (not in its menu): ray-traced bounce light, e.g. sunlit ground lighting walls and "
-                 L"shaded areas. A big change in sunny scenes; costs about nothing on an RTX 5080.",
+                 L"shaded areas. A big change in sunny scenes; costs about nothing on an RTX 5080. Only works together with "
+                 L"ray-traced shadows (without them the picture breaks up), so it stays off while those are off.",
                  kToggle, tByte, {0x81, 0x82}};
         g_opts.push_back(o);
     }
@@ -537,6 +538,13 @@ static void ApplyOption(Option& o) {
     if (o.preset) { o.native = (float)CurrentPreset(), o.haveNative = true; return; }
     if (o.mgr && !Mgr()) return;
     float cur = CurrentValue(o);
+    // Ray-traced GI without ray-traced shadows corrupts the picture (blocky magenta noise, seen
+    // 2026-12-08), so while the shadows are off it is held off, whatever the option says.
+    float want = o.value;
+    if (!wcscmp(o.key, L"RTGI") && ReadField(o, 0x80) == 0) {
+        want = 0;
+        if (!o.set) { if (cur != 0) WriteBoth(o, 0), o.written = 0; SetNative(o, 0); return; }
+    }
     if (!o.set) {
         if (o.haveNative && !std::isnan(o.written)) {  // just released: give the game its value back
             WriteBoth(o, o.native);
@@ -550,11 +558,11 @@ static void ApplyOption(Option& o) {
     else if (!std::isnan(o.written) && fabsf(cur - o.written) > 1e-4f) SetNative(o, cur);  // the game changed it (menu)
     bool differs = false;
     for (int off : o.offs) {
-        differs |= fabsf(ReadField(o, off) - o.value) > 1e-4f;
-        if (o.entry) { float e = ReadEntry(o.type, off); differs |= !std::isnan(e) && fabsf(e - o.value) > 1e-4f; }
+        differs |= fabsf(ReadField(o, off) - want) > 1e-4f;
+        if (o.entry) { float e = ReadEntry(o.type, off); differs |= !std::isnan(e) && fabsf(e - want) > 1e-4f; }
     }
     if (differs || std::isnan(o.written)) {
-        WriteBoth(o, o.value);
+        WriteBoth(o, want);
         o.written = CurrentValue(o);
     }
 }
@@ -841,6 +849,7 @@ static void Paint(HDC dc) {
         text(o.label, l, cText, g_fBody, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         float shown = o.set ? o.value : o.native;
         std::wstring val = o.preset ? L"" : o.haveNative || o.set ? ValueText(o, shown) : L"-";  // preset: below
+        if (!wcscmp(o.key, L"RTGI") && shown != 0 && ReadField(o, 0x80) == 0) val += L" (needs RT shadows)";
         if (!o.set) val = L"Game (" + val + L")";
         if (o.restart) {
             if (!g_rrFilesOk) val = L"Files missing";

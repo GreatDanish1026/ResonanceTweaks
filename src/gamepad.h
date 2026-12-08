@@ -100,7 +100,17 @@ static void Poll(HWND panel, bool open, void (*toggle)(const char*)) {
     }
     static WORD prevBtn;
     static DWORD held[4], heldSince[4], lastRepeat[4];
+    static int connLogged = -1;
+    if (ok != (connLogged == 1)) {
+        connLogged = ok;
+        Log("pad: controller %s (XInput index %lu)", ok ? "connected" : "not found", lastIndex);
+    }
     if (!ok) { prevBtn = 0; return; }
+    static int changes;
+    if (st.Gamepad.wButtons != prevBtn && changes < 40) {  // diagnostics: first button changes
+        ++changes;
+        Log("pad: buttons %04x (index %lu, packet %lu)", st.Gamepad.wButtons, lastIndex, st.dwPacketNumber);
+    }
     const XINPUT_GAMEPAD& g = st.Gamepad;
     WORD b = g.wButtons;
     if (g.sThumbLY > 16000) b |= XINPUT_GAMEPAD_DPAD_UP;
