@@ -153,7 +153,7 @@ rebuilds them live within a couple of seconds.
 | --- | --- |
 | DLSS Ray Reconstruction | The game has a Ray Reconstruction mode that its menu doesn't show. On: DLSS with NVIDIA's AI denoiser, cleaner ray-traced shadows and a steadier image (about 10 fps at 4K on an RTX 5080). Applies at the next game start (the row says `restart`). Needs an NVIDIA RTX card and the two DLLs above. |
 | Ray-traced shadows | The game's own option, live. Also switches ambient occlusion to ray-traced AO, and covers lamps and torches as well as the sun. Best with Ray Reconstruction. Heavy: about 15 fps at 4K. |
-| Ray-traced GI | The game's hidden Photon GI, live: switches on its ray-traced reflections and Photon GI together (GI does nothing without the reflections). In sunny scenes, sunlit ground bounces warm light into walls and shaded areas. In dark, wet places, the ray-traced reflections replace the shine from the game's reflection probes, so wet floors and metal look much less glossy. About free on an RTX 5080. |
+| Ray-traced GI | The game's hidden Photon GI, live: switches on its ray-traced reflections and Photon GI together (GI does nothing without the reflections). In sunny scenes, sunlit ground bounces warm light into walls and shaded areas. In dark, wet places, the ray-traced reflections replace the shine from the game's reflection probes, so wet floors and metal look much less glossy. About free on an RTX 5080. Needs ray-traced shadows: without them the picture breaks up into blocky noise, so it stays off (the row says `needs RT shadows`) until they are on. |
 
 Everything that can go into the ray-traced scene (characters, foliage, terrain, buildings) is already in it by
 default.
