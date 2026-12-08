@@ -363,7 +363,7 @@ static void BuildOptions() {
     }
     {
         Option o{6, L"ShoulderSwapKey", L"Shoulder swap key",
-                 L"A key that moves the camera over to Amicia's other shoulder and back, smoothly, while you play.",
+                 L"A key that moves the camera over to Sophia's other shoulder and back, smoothly, while you play.",
                  kChoice, tInt, {}};
         o.names = {L"Off", L"Middle mouse", L"Mouse 4", L"Mouse 5", L"F2", L"F3"};
         o.values = {0, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2, VK_F2, VK_F3};

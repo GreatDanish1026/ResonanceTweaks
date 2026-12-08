@@ -109,7 +109,7 @@ static const uintptr_t kTargetCall = 0xf721bd, kEyeCall = 0xf721ef;  // call sit
 
 // Shoulder swap: a key mirrors the camera to the other shoulder; it glides over in about a
 // quarter of a second instead of jumping. The game's own camera already sits to the right of
-// Amicia (about 0.6 m, measured from her screen position at several offsets), so the mirror of
+// Sophia (about 0.6 m, measured from her screen position at several offsets), so the mirror of
 // a total offset (game + ours) s + b is -(s + b), i.e. ours becomes -s - 2b.
 static const float kGameShoulder = 0.6f;
 static volatile int g_swapKey;          // virtual key, 0 = off

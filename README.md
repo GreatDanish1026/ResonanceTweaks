@@ -176,7 +176,7 @@ unfinished-looking speckle on surfaces and characters lit solid cyan. It isn't i
 | Camera distance | −0.5 to +3 m, live: moves the gameplay camera back (or closer) along its view direction. There is no wall collision for the extra distance, so the camera can pass through walls in tight spots. |
 | Shoulder offset | −1 to +1 m, live: moves the gameplay camera sideways (positive is right). |
 | Camera height | −0.5 to +1 m, live: moves the gameplay camera up or down, keeping its view direction. |
-| Shoulder swap key | Off, middle mouse, mouse 4, mouse 5, F2 or F3. Moves the camera over to Amicia's other shoulder and back, smoothly, while you play. Works with or without a shoulder offset. |
+| Shoulder swap key | Off, middle mouse, mouse 4, mouse 5, F2 or F3. Moves the camera over to Sophia's other shoulder and back, smoothly, while you play. Works with or without a shoulder offset. |
 | Shoulder swap button | Off, R3, L3 or View (Create on a DualSense). The same swap from an Xbox controller or DualSense: tap the button. The game no longer sees that button while this is set; L3 + R3 together still open the panel. |
 
 ## Settings file
