@@ -114,6 +114,7 @@ struct Option {
     bool mgr = false;       // float field of the settings manager, not the settings struct
     bool preset = false;    // the preset chooser (sets other options; see ApplyPreset)
     int action = 0;         // a button: 1 measure each option, 2 measure presets (measure.h)
+    bool hook = false;      // held by a code hook, not a settings field (camera.h)
     // state
     bool set = false;       // overriding the game
     float value = 0;        // our value (stored representation)
@@ -125,8 +126,8 @@ struct Option {
 static const wchar_t* kQuality[] = {L"Low", L"Medium", L"High", L"Ultra"};
 static std::vector<Option> g_opts;
 static SRWLOCK g_optLock = SRWLOCK_INIT;
-static const wchar_t* kPages[] = {L"Presets", L"Effects", L"Lighting", L"Shadows", L"Detail", L"Ray tracing"};
-static const int kPageCount = 6;
+static const wchar_t* kPages[] = {L"Presets", L"Effects", L"Lighting", L"Shadows", L"Detail", L"Ray tracing", L"Camera"};
+static const int kPageCount = 7;
 
 // Quality presets: overrides for the listed options; every other preset option goes back to the
 // game. Look-and-taste options (effects, exposure) and Ray Reconstruction are never touched.
@@ -245,6 +246,13 @@ static void BuildOptions() {
         g_opts.push_back(o);
     }
     {
+        Option o{3, L"SunShadowDistance", L"Sun shadow distance", L"Scales how far the sun shadow cascades reach, live. The game ends them at about 150 m. Longer reaches further but each band gets blurrier; pair it with a larger shadow map.",
+                 kFloat, tFloat, {}, 0.5f, 4.0f, 0.1f};
+        o.fmt = L"%.1fx";
+        o.hook = true;
+        g_opts.push_back(o);
+    }
+    {
         Option o{3, L"SunShadowCulling", L"Sun shadow culling", L"Objects contributing less than this are left out of sun shadows. Lower keeps more small shadow casters. The game uses 0.10.",
                  kFloat, tFloat, {0x40, 0x44, 0x48, 0x4c}, 0.0f, 0.2f, 0.01f};
         g_opts.push_back(o);
@@ -308,8 +316,19 @@ static void BuildOptions() {
         g_opts.push_back(o);
     }
 
+    // Camera (camera.h: a hook on the game's FOV setter)
+    {
+        Option o{6, L"FieldOfView", L"Field of view",
+                 L"Vertical field of view in gameplay, live. The game uses 50 degrees (about 80 horizontal at 16:9). "
+                 L"Zooms such as aiming keep their ratio. Wider shows more but costs a little.",
+                 kFloat, tFloat, {}, 35.0f, 90.0f, 1.0f};
+        o.fmt = L"%.0f°";
+        o.hook = true;
+        g_opts.push_back(o);
+    }
+
     // Every plain settings-struct option also goes into the game's settings entry (WriteBoth).
-    for (auto& o : g_opts) o.entry = !o.reload && !o.restart && !o.preset && !o.mgr && !o.action;
+    for (auto& o : g_opts) o.entry = !o.reload && !o.restart && !o.preset && !o.mgr && !o.action && !o.hook;
 }
 
 static uint8_t** g_mgrPtr;  // global holding the settings manager (FindReloadPath)
@@ -442,8 +461,21 @@ static float CurrentValue(const Option& o) {
     return ReadField(o, o.offs[0]);
 }
 
+#include "camera.h"
+
 static void ApplyOption(Option& o) {
     if (o.reload || o.action) return;  // ApplyReload / buttons
+    if (o.hook) {  // camera.h
+        o.haveNative = true;
+        if (!wcscmp(o.key, L"SunShadowDistance")) {
+            o.native = 1.0f;
+            cam::g_shadowScale = o.set ? o.value : 1.0f;
+        } else {
+            o.native = cam::kGameFovDeg;
+            cam::g_scale = o.set ? o.value / cam::kGameFovDeg : 1.0f;
+        }
+        return;
+    }
     if (o.restart) { o.native = g_rrSession, o.haveNative = true; return; }
     if (o.preset) { o.native = (float)CurrentPreset(), o.haveNative = true; return; }
     if (o.mgr && !Mgr()) return;
@@ -702,7 +734,7 @@ static std::wstring ValueText(const Option& o, float v) {
 }
 
 // layout
-static const int kW = 640, kH = 780, kHeader = 92, kTabs = 44, kRowH = 36, kFooter = 140;
+static const int kW = 720, kH = 780, kHeader = 92, kTabs = 44, kRowH = 36, kFooter = 140;
 
 static RECT RowRect(int vis) {
     int top = S(kHeader + kTabs) + vis * S(kRowH) - g_scroll;
@@ -1137,6 +1169,7 @@ static DWORD WINAPI UiThread(void*) {
     if (!g_panel) { Log("panel window failed: %lu", GetLastError()); return 0; }
     SetTimer(g_panel, 1, 500, nullptr);
     InstallInputHooks();
+    cam::Install();
     g_gameProc = (WNDPROC)SetWindowLongPtrW(g_game, GWLP_WNDPROC, (LONG_PTR)GameProc);
     if (!g_gameProc) Log("game window subclass failed: %lu", GetLastError());
     Log("panel ready (scale %.2f); F1 opens it", g_dpi);
@@ -1152,6 +1185,7 @@ static DWORD WINAPI UiThread(void*) {
 }
 
 #include "debugwatch.h"
+#include "addrwatch.h"
 
 // ---------------------------------------------------------------- entry
 
@@ -1175,6 +1209,7 @@ static DWORD WINAPI InitThread(void*) {
     CloseHandle(CreateThread(nullptr, 0, ApplyThread, nullptr, 0, nullptr));
     CloseHandle(CreateThread(nullptr, 0, UiThread, nullptr, 0, nullptr));
     if (GetPrivateProfileIntW(L"Debug", L"Watch", 0, g_ini)) dbgwatch::Start(g_settings);
+    if (GetPrivateProfileIntW(L"Debug", L"AddrWatch", 0, g_ini)) addrwatch::Start();
     return 0;
 }
 

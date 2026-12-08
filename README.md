@@ -2,7 +2,7 @@
 
 An ASI add-on for **Resonance: A Plague Tale Legacy** with an in-game panel (**F1**). It changes graphics settings the
 game's menu doesn't offer, most of them live, and turns on the game's hidden **DLSS Ray Reconstruction** mode and
-**ray-traced GI**.
+**ray-traced GI**, and adds a field of view setting and a longer sun shadow distance.
 
 Everything is read from the running game; no game files are patched. The only file it edits is the game's own
 settings file, for Ray Reconstruction (see below).
@@ -93,8 +93,9 @@ one shown, everything else as the game has it. Positive costs frame time, negati
 | Ray tracing | Ray-traced GI | Off | On | about 0 ms (measured by hand; RT reflections alone are +0.95 ms, Photon GI brings it back down) |
 | Ray tracing | DLSS Ray Reconstruction | Off (DLSS) | On | about 10 fps at 4K (measured by hand; needs a restart, so not in the run) |
 
-The Effects page (post-processing such as depth of field or film grain), exposure and shadow cascades aren't
-measured: they change the look rather than the quality, or only lower it. Draw distance and culling depend on the
+The Effects page (post-processing such as depth of field or film grain), exposure, shadow cascades, sun shadow
+distance and field of view aren't measured: they change the look rather than the quality, only lower it, or cost
+too little to tell from noise. Draw distance and culling depend on the
 view: an open vista with more objects costs more than this enclosed spot. Run **Measure each option** in your own
 scenes to see them on your PC.
 
@@ -115,6 +116,7 @@ scattering (quality isn't in the game's menu), parallax mapping, exposure (−2 
 | --- | --- |
 | Shadow map resolution | 512 to 8192 per cascade (the game's Ultra is 2048) |
 | Shadow cascades | 1 to 4 |
+| Sun shadow distance | 0.5x to 4x, live. Scales how far the sun's shadow cascades reach (the game ends them at about 150 m), so distant buildings and hills get their shadows. Ray-traced shadows follow the same range. Longer spreads each cascade over more ground, so near shadows get a little softer; pair it with a larger shadow map |
 | Sun / local light shadow culling | Lower keeps smaller objects in shadows |
 
 ### Detail
@@ -129,11 +131,19 @@ rebuilds them live within a couple of seconds.
 | --- | --- |
 | DLSS Ray Reconstruction | The game has a Ray Reconstruction mode that its menu doesn't show. On: DLSS with NVIDIA's AI denoiser, cleaner ray-traced shadows and a steadier image (about 10 fps at 4K on an RTX 5080). Applies at the next game start (the row says `restart`). Needs an NVIDIA RTX card and the two DLLs above. |
 | Ray-traced shadows | The game's own option, live. Also switches ambient occlusion to ray-traced AO, and covers lamps and torches as well as the sun. Best with Ray Reconstruction. Heavy: about 15 fps at 4K. |
-
 | Ray-traced GI | The game's hidden Photon GI, live: switches on its ray-traced reflections and Photon GI together (GI does nothing without the reflections). In sunny scenes, sunlit ground bounces warm light into walls and shaded areas. In dark, wet places, the ray-traced reflections replace the shine from the game's reflection probes, so wet floors and metal look much less glossy. About free on an RTX 5080. |
 
 Everything that can go into the ray-traced scene (characters, foliage, terrain, buildings) is already in it by
 default.
+
+The game also has a developer path tracer, but it is a reference view, not a mode to play in: about 4 fps at 4K, with
+unfinished-looking speckle on surfaces and characters lit solid cyan. It isn't in the panel.
+
+### Camera
+
+| Option | |
+| --- | --- |
+| Field of view | 35 to 90 degrees vertical, live (the game uses 50, about 80 horizontal at 16:9). Only the gameplay camera changes; zooms such as aiming keep their ratio. |
 
 ## Settings file
 

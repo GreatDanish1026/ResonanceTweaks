@@ -111,7 +111,7 @@ static const wchar_t* ParentOf(const wchar_t* key) {
 }
 
 static bool Measurable(const Option& o) {
-    if (o.page < 2 || o.restart || o.mgr || o.preset || o.action) return false;
+    if (o.page < 2 || o.restart || o.mgr || o.preset || o.action || o.hook) return false;
     return wcscmp(o.key, L"ShadowCascades") != 0;  // fewer cascades only lowers quality
 }
 
