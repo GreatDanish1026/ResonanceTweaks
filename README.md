@@ -50,12 +50,13 @@ While the panel is open the game doesn't see the controller.
 | Preset | Cost* | |
 | --- | --- | --- |
 | Game | | The game's own settings |
-| Ultra+ | about 30% | 8K shadow maps, less shadow culling, full-resolution AO and reflections, volumetric fog (fog detail High), every quality at Ultra, 3x draw distance, more terrain and parallax detail |
-| Cinematic | about 45% | Ultra+ plus no shadow culling, 4x draw distance, more terrain and parallax detail again, ray-traced shadows (experimental), fog detail Ultra |
+| Ultra+ | about 20% | 8K shadow maps, less shadow culling, full-resolution AO and reflections, volumetric fog (fog detail High), every quality at Ultra, 3x draw distance, more terrain and parallax detail |
+| Cinematic | about 20% | Ultra+ plus no shadow culling, 4x draw distance, more terrain and parallax detail again, fog detail Ultra |
 
-\* Frame time at 4K with DLSS Quality and Ray Reconstruction on an RTX 5080: Game 14.0 ms, Ultra+ 18.3 ms (+31%),
-Cinematic 20.4 ms (+46%) in chapter XIV; 17.2 / 21.7 / 24.7 ms in a heavier scene. Presets leave effects, exposure and
-Ray Reconstruction alone. Changing any option afterwards shows `Custom`.
+\* Frame time at 4K with DLSS Quality and Ray Reconstruction on an RTX 5080, chapter XIV: Game 14.0 ms, Ultra+ 16.6 ms
+(+19%), Cinematic 16.9 ms (+21%). Draw distance and culling cost more in open views. Presets leave effects, exposure,
+the camera and the experimental Ray tracing page alone: ray-traced shadows (about +16%) are yours to add. Changing any
+option afterwards shows `Custom`.
 
 #### Measuring costs
 

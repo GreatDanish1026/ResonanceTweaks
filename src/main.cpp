@@ -137,9 +137,9 @@ struct Preset {
 };
 static const Preset kPresets[] = {
     {L"Game", {}},
-    // Measured 2026-12-07 (4K, DLSS Quality + RR, RTX 5080): Game 17.2 ms, Ultra+ 21.7 ms,
-    // Cinematic 24.7 ms. 8K shadow maps alone are about +2.3 ms over 4K. Measure presets
-    // 2026-12-08 (save XIV): Game 14.0, Ultra+ 18.3 (+31%), Cinematic 20.4 ms (+46%).
+    // Measure presets 2026-12-08 (save XIV, 4K, DLSS Quality + RR, RTX 5080), after ray tracing was
+    // taken out of the presets (it is experimental): Game 14.0 ms, Ultra+ 16.6 (+19%),
+    // Cinematic 16.9 (+21%). Presets never touch the Ray tracing page.
     {L"Ultra+", {{L"ShadowMapSize", 8192.f}, {L"SunShadowCulling", 0.05f}, {L"LocalShadowCulling", 0.01f},
                  {L"AOFullRes", 1.f}, {L"AOQuality", 3.f}, {L"SSRHalfRes", 0.f}, {L"SSRQuality", 3.f},
                  {L"VolumetricFog", 1.f}, {L"VolumetricFogQuality", 3.f}, {L"VolumetricLightQuality", 3.f},
@@ -151,7 +151,7 @@ static const Preset kPresets[] = {
                     {L"VolumetricFog", 1.f}, {L"VolumetricFogQuality", 3.f}, {L"VolumetricLightQuality", 3.f},
                     {L"LightShaftQuality", 3.f}, {L"ContactShadowQuality", 3.f}, {L"SkinScatteringQuality", 3.f},
                     {L"DrawDistance", 4.0f}, {L"FoliageDrawDistance", 4.0f}, {L"TerrainDetail", 2.0f},
-                    {L"ParallaxDistance", 15.0f}, {L"RTShadows", 1.f}, {L"FogDetail", 2.f}}},
+                    {L"ParallaxDistance", 15.0f}, {L"FogDetail", 2.f}}},
 };
 static const int kPresetCount = 3;
 static bool g_rrSession;  // Ray Reconstruction active this session (rr.h)
@@ -171,9 +171,9 @@ static void BuildOptions() {
     // Presets
     {
         Option o{0, L"Preset", L"Quality preset",
-                 L"Ultra+ (about 30% slower): 8K shadow maps, full-res AO and reflections, volumetric fog, all at Ultra, 3x draw distance. "
-                 L"Cinematic (about 45% slower): adds no shadow culling, 4x draw distance, more terrain detail, ray-traced shadows. "
-                 L"Effects, exposure and Ray Reconstruction are left alone.",
+                 L"Ultra+ (about 20% slower): 8K shadow maps, full-res AO and reflections, volumetric fog, all at Ultra, 3x draw distance. "
+                 L"Cinematic (about 20% slower): adds no shadow culling, 4x draw distance, more terrain detail, finer fog. "
+                 L"Effects, exposure, camera and the experimental ray tracing options are left alone.",
                  kChoice, tInt, {}};
         for (const auto& p : kPresets) o.names.push_back(p.name);
         o.preset = true;
