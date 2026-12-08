@@ -54,19 +54,47 @@ ini's `[Costs]`. Leaving the game (alt-tab) or opening the panel stops it; your 
 Frame time comes from the game's own per-frame markers for NVIDIA's latency tools, so with frame generation on it
 times rendered frames, not generated ones.
 
-Measured in chapter XIV (4K, DLSS Quality + Ray Reconstruction, RTX 5080, game settings at Ultra: 13.9 ms):
+### Cost of each option
 
-| Option | Cost |
-| --- | --- |
-| Shadow map resolution 8192 / 4096 | +3.8 ms (+27%) / +1.2 ms (+8%) |
-| Ray-traced shadows | +2.3 ms (+16%) |
-| AO at full resolution | +0.5 ms (+3%) |
-| Object draw distance 4x / 3x | +0.2 ms / +0.1 ms |
-| Volumetric lights off / quality Low | −1.0 ms (−7%) / −0.3 ms |
-| Skin scattering off, light shafts off | −0.2 ms each |
-| Everything else (volumetric fog, reflections, contact shadows, culling, foliage, terrain, parallax, qualities) | within ±0.1 ms |
+Measured with **Measure each option** in chapter XIV (4K, DLSS Quality + Ray Reconstruction, RTX 5080). The baseline
+is the game's own settings (its Ultra, 13.9 ms per frame); each row changes one option from the game's value to the
+one shown, everything else as the game has it. Positive costs frame time, negative saves it. Differences under about
+0.1 ms are within measurement noise, which means the option is practically free.
 
-Draw distance and culling depend on the view: an open vista costs more than this enclosed spot.
+| Page | Option | Game's value | Changed to | Cost |
+| --- | --- | --- | --- | --- |
+| Lighting | Ambient occlusion | On | Off | −0.04 ms (−0.3%) |
+| Lighting | AO at full resolution | Off | On | **+0.47 ms (+3.4%)** |
+| Lighting | AO quality | Ultra | Low | −0.10 ms (−0.7%) |
+| Lighting | Contact shadows | On | Off | −0.11 ms (−0.8%) |
+| Lighting | Contact shadow quality | Ultra | Low | +0.03 ms (+0.2%) |
+| Lighting | Screen-space reflections | On | Off | +0.04 ms (+0.3%) |
+| Lighting | Reflections at half resolution | Off | On | −0.08 ms (−0.5%) |
+| Lighting | Reflection quality | Ultra | Low | −0.03 ms (−0.2%) |
+| Lighting | Volumetric lights | On | Off | **−0.97 ms (−7.0%)** |
+| Lighting | Volumetric light quality | Ultra | Low | **−0.31 ms (−2.3%)** |
+| Lighting | Volumetric fog | Off | On | −0.07 ms (−0.5%) |
+| Lighting | Volumetric fog quality (fog on) | High | Ultra / Low | +0.02 / +0.03 ms (+0.2%) |
+| Lighting | Light shafts | On | Off | −0.18 ms (−1.3%) |
+| Lighting | Light shaft quality | Ultra | Low | −0.08 ms (−0.6%) |
+| Lighting | Skin scattering | On | Off | −0.23 ms (−1.6%) |
+| Lighting | Skin scattering quality | High | Ultra / Low | +0.06 ms (+0.4%) / −0.11 ms (−0.8%) |
+| Lighting | Parallax mapping | On | Off | −0.02 ms (−0.2%) |
+| Shadows | Shadow map resolution | 2048 | 4096 | **+1.15 ms (+8.3%)** |
+| Shadows | Shadow map resolution | 2048 | 8192 | **+3.77 ms (+27.1%)** |
+| Shadows | Sun shadow culling | 0.10 | 0.05 / 0.00 | −0.02 / −0.08 ms (−0.6%) |
+| Shadows | Local light shadow culling | 0.020 | 0.010 / 0.000 | −0.08 / −0.03 ms (−0.5%) |
+| Detail | Object draw distance | 2.0x | 3.0x / 4.0x | +0.05 ms (+0.4%) / **+0.21 ms (+1.5%)** |
+| Detail | Foliage draw distance | 2.0x | 3.0x / 4.0x | −0.02 / +0.05 ms (+0.4%) |
+| Detail | Terrain detail | 1.0 | 1.5 / 2.0 | −0.03 / −0.01 ms (−0.2%) |
+| Detail | Parallax fine distance | 7.5 m | 11 m / 15 m | −0.04 / −0.00 ms (−0.3%) |
+| Ray tracing | Ray-traced shadows | Off | On | **+2.26 ms (+16.2%)** |
+| Ray tracing | DLSS Ray Reconstruction | Off (DLSS) | On | about 10 fps at 4K (measured by hand; needs a restart, so not in the run) |
+
+The Effects page (post-processing such as depth of field or film grain), exposure and shadow cascades aren't
+measured: they change the look rather than the quality, or only lower it. Draw distance and culling depend on the
+view: an open vista with more objects costs more than this enclosed spot. Run **Measure each option** in your own
+scenes to see them on your PC.
 
 ### Effects
 
