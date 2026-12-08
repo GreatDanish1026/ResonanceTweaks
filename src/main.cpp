@@ -710,9 +710,9 @@ static volatile bool g_open;  // panel shown (read by the input hooks on game th
 static int g_page, g_sel, g_hoverRow = -1, g_scroll;
 static float g_dpi = 1;
 static HFONT g_fTitle, g_fBody, g_fSmall;
-static const COLORREF cBg = RGB(18, 17, 15), cPanel = RGB(28, 26, 23), cRow = RGB(40, 37, 32),
-                      cText = RGB(226, 218, 200), cDim = RGB(140, 132, 116), cGold = RGB(201, 164, 92),
-                      cSet = RGB(240, 200, 120), cLine = RGB(70, 64, 54);
+static const COLORREF cBg = RGB(14, 13, 11), cPanel = RGB(30, 28, 24), cRow = RGB(52, 47, 39),
+                      cText = RGB(240, 234, 220), cDim = RGB(180, 171, 152), cGold = RGB(222, 184, 108),
+                      cSet = RGB(255, 214, 130), cLine = RGB(84, 77, 64);
 
 #include "measure.h"
 
@@ -734,7 +734,7 @@ static std::wstring ValueText(const Option& o, float v) {
 }
 
 // layout
-static const int kW = 720, kH = 780, kHeader = 92, kTabs = 44, kRowH = 36, kFooter = 140;
+static const int kW = 760, kH = 800, kHeader = 92, kTabs = 44, kRowH = 36, kFooter = 156;
 
 static RECT RowRect(int vis) {
     int top = S(kHeader + kTabs) + vis * S(kRowH) - g_scroll;
@@ -802,8 +802,8 @@ static void Paint(HDC dc) {
         RECT vr = r; vr.right -= S(40); vr.left = r.left + S(330);
         text(val, vr, hot ? cSet : cDim, g_fBody, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         if (v == g_sel) {
-            text(L"\x25C2", RECT{vr.left - S(4), r.top, vr.left + S(20), r.bottom}, cGold, g_fBody, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-            text(L"\x25B8", RECT{vr.right - S(20), r.top, vr.right + S(4), r.bottom}, cGold, g_fBody, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+            text(L"\x25C0", RECT{vr.left - S(4), r.top, vr.left + S(24), r.bottom}, cGold, g_fSmall, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            text(L"\x25B6", RECT{vr.right - S(24), r.top, vr.right + S(4), r.bottom}, cGold, g_fSmall, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
     }
     SelectClipRgn(m, nullptr);
@@ -1147,16 +1147,16 @@ static DWORD WINAPI UiThread(void*) {
     }
     if (!g_game) { Log("game window not found"); return 0; }
     Log("game window %p", g_game);
-    // Scale with the game's resolution (1.0 at 1440p), not Windows' DPI setting.
+    // Scale with the game's resolution (1.0 at 1080p, 2.0 at 4K), not Windows' DPI setting.
     RECT gc;
     GetClientRect(g_game, &gc);
-    g_dpi = std::max(0.75f, gc.bottom / 1440.0f);
+    g_dpi = std::max(0.75f, gc.bottom / 1080.0f);
     auto font = [](int px, int weight, const wchar_t* face) {
         return CreateFontW(-S(px), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face);
     };
     g_fTitle = font(26, FW_SEMIBOLD, L"Georgia");
-    g_fBody = font(17, FW_NORMAL, L"Segoe UI");
-    g_fSmall = font(14, FW_NORMAL, L"Segoe UI");
+    g_fBody = font(18, FW_MEDIUM, L"Segoe UI");
+    g_fSmall = font(15, FW_NORMAL, L"Segoe UI");
 
     WNDCLASSW wc{};
     wc.lpfnWndProc = PanelProc;
