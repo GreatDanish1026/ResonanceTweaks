@@ -1,7 +1,8 @@
 # ResonanceTweaks
 
 An ASI add-on for **Resonance: A Plague Tale Legacy** with an in-game panel (**F1**). It changes graphics settings the
-game's menu doesn't offer, most of them live, and turns on the game's hidden **DLSS Ray Reconstruction** mode.
+game's menu doesn't offer, most of them live, and turns on the game's hidden **DLSS Ray Reconstruction** mode and
+**ray-traced GI**.
 
 Everything is read from the running game; no game files are patched. The only file it edits is the game's own
 settings file, for Ray Reconstruction (see below).
@@ -89,6 +90,7 @@ one shown, everything else as the game has it. Positive costs frame time, negati
 | Detail | Terrain detail | 1.0 | 1.5 / 2.0 | −0.03 / −0.01 ms (−0.2%) |
 | Detail | Parallax fine distance | 7.5 m | 11 m / 15 m | −0.04 / −0.00 ms (−0.3%) |
 | Ray tracing | Ray-traced shadows | Off | On | **+2.26 ms (+16.2%)** |
+| Ray tracing | Ray-traced GI | Off | On | about 0 ms (measured by hand; RT reflections alone are +0.95 ms, Photon GI brings it back down) |
 | Ray tracing | DLSS Ray Reconstruction | Off (DLSS) | On | about 10 fps at 4K (measured by hand; needs a restart, so not in the run) |
 
 The Effects page (post-processing such as depth of field or film grain), exposure and shadow cascades aren't
@@ -128,9 +130,10 @@ rebuilds them live within a couple of seconds.
 | DLSS Ray Reconstruction | The game has a Ray Reconstruction mode that its menu doesn't show. On: DLSS with NVIDIA's AI denoiser, cleaner ray-traced shadows and a steadier image (about 10 fps at 4K on an RTX 5080). Applies at the next game start (the row says `restart`). Needs an NVIDIA RTX card and the two DLLs above. |
 | Ray-traced shadows | The game's own option, live. Also switches ambient occlusion to ray-traced AO, and covers lamps and torches as well as the sun. Best with Ray Reconstruction. Heavy: about 15 fps at 4K. |
 
-The game's settings also have switches for ray-traced reflections and RTGI, but this version of the game has nothing
-that renders them, so they aren't offered. Everything that can go into the ray-traced scene (characters,
-foliage, terrain, buildings) is already in it by default.
+| Ray-traced GI | The game's hidden Photon GI, live: switches on its ray-traced reflections and Photon GI together (GI does nothing without the reflections). In sunny scenes, sunlit ground bounces warm light into walls and shaded areas. In dark, wet places, the ray-traced reflections replace the shine from the game's reflection probes, so wet floors and metal look much less glossy. About free on an RTX 5080. |
+
+Everything that can go into the ray-traced scene (characters, foliage, terrain, buildings) is already in it by
+default.
 
 ## Settings file
 

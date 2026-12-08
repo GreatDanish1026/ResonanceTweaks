@@ -286,9 +286,11 @@ static void BuildOptions() {
         g_opts.push_back(o);
     }
 
-    // Ray tracing. The settings struct also has ray-traced reflections (+0x81) and Photon RTGI
-    // (+0x82) switches, but this build has no passes for them: they only feed "is any RT on"
-    // checks and acceleration-structure flags (no image or cost change), so they are left out.
+    // Ray tracing. The struct's ray-traced reflections (+0x81) and Photon GI (+0x82) switches
+    // are checked through a second feature test (0x1985a20, not IsFeatureEnabled). +0x81 alone
+    // only darkens covered areas a little (+0.95 ms); +0x82 alone does nothing; both together
+    // give ray-traced bounce light at about no cost (measured 2026-12-08, save XIV). So one
+    // option drives both.
     {
         Option o{5, L"RayReconstruction", L"DLSS Ray Reconstruction",
                  L"The game's own Ray Reconstruction mode (not in its menu): DLSS with NVIDIA's AI denoiser. Cleaner ray-traced shadows and a more stable image; costs about 10 fps at 4K. Applies the next time the game starts. On replaces the game's anti-aliasing choice; Off goes back to it.",
@@ -298,6 +300,13 @@ static void BuildOptions() {
     }
     AddToggle(5, L"RTShadows", L"Ray-traced shadows", 0x80,
               L"Ray-traced sun and light shadows (the game's own option); also switches ambient occlusion to ray-traced AO. Best with Ray Reconstruction on. Heavy: about -15 fps at 4K.");
+    {
+        Option o{5, L"RTGI", L"Ray-traced GI",
+                 L"The game's hidden Photon GI (not in its menu): ray-traced bounce light, e.g. sunlit ground lighting walls and "
+                 L"shaded areas. A big change in sunny scenes; costs about nothing on an RTX 5080.",
+                 kToggle, tByte, {0x81, 0x82}};
+        g_opts.push_back(o);
+    }
 
     // Every plain settings-struct option also goes into the game's settings entry (WriteBoth).
     for (auto& o : g_opts) o.entry = !o.reload && !o.restart && !o.preset && !o.mgr && !o.action;
