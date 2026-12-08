@@ -145,13 +145,13 @@ static const Preset kPresets[] = {
                  {L"VolumetricFog", 1.f}, {L"VolumetricFogQuality", 3.f}, {L"VolumetricLightQuality", 3.f},
                  {L"LightShaftQuality", 3.f}, {L"ContactShadowQuality", 3.f}, {L"SkinScatteringQuality", 3.f},
                  {L"DrawDistance", 3.0f}, {L"FoliageDrawDistance", 3.0f}, {L"TerrainDetail", 1.5f},
-                 {L"ParallaxDistance", 11.0f}}},
+                 {L"ParallaxDistance", 11.0f}, {L"FogDetail", 1.f}}},
     {L"Cinematic", {{L"ShadowMapSize", 8192.f}, {L"SunShadowCulling", 0.f}, {L"LocalShadowCulling", 0.f},
                     {L"AOFullRes", 1.f}, {L"AOQuality", 3.f}, {L"SSRHalfRes", 0.f}, {L"SSRQuality", 3.f},
                     {L"VolumetricFog", 1.f}, {L"VolumetricFogQuality", 3.f}, {L"VolumetricLightQuality", 3.f},
                     {L"LightShaftQuality", 3.f}, {L"ContactShadowQuality", 3.f}, {L"SkinScatteringQuality", 3.f},
                     {L"DrawDistance", 4.0f}, {L"FoliageDrawDistance", 4.0f}, {L"TerrainDetail", 2.0f},
-                    {L"ParallaxDistance", 15.0f}, {L"RTShadows", 1.f}}},
+                    {L"ParallaxDistance", 15.0f}, {L"RTShadows", 1.f}, {L"FogDetail", 2.f}}},
 };
 static const int kPresetCount = 3;
 static bool g_rrSession;  // Ray Reconstruction active this session (rr.h)
@@ -217,6 +217,14 @@ static void BuildOptions() {
     AddQuality(2, L"VolumetricLightQuality", L"Volumetric light quality", 0x74, L"Volumetric light resolution and samples.");
     AddToggle(2, L"VolumetricFog", L"Volumetric fog", 0x78, L"Fog volumes that catch light. Off in the game's menu presets; scenes without fog volumes do not change.");
     AddQuality(2, L"VolumetricFogQuality", L"Volumetric fog quality", 0x7c, L"Volumetric fog resolution and samples.");
+    {
+        Option o{2, L"FogDetail", L"Volumetric fog detail",
+                 L"A finer volumetric fog grid than the game's highest quality, live: High uses 6 px tiles and 96 depth slices, Ultra 4 px and 128 (the game: 8 px, 64). Sharper light shafts and fog edges around lights; Ultra costs about 1%. Needs volumetric fog on.",
+                 kChoice, tInt, {}};
+        o.names = {L"Game", L"High", L"Ultra"};
+        o.hook = true;
+        g_opts.push_back(o);
+    }
     AddToggle(2, L"LightShafts", L"Light shafts", 0x84, L"Screen-space sun shafts.");
     AddQuality(2, L"LightShaftQuality", L"Light shaft quality", 0x88, L"Light shaft samples.");
     AddToggle(2, L"SkinScattering", L"Skin scattering", 0xa4, L"Subsurface scattering on skin (SSSSS).");
@@ -348,6 +356,15 @@ static void BuildOptions() {
                  L"Moves the gameplay camera up or down, live, keeping its view direction.",
                  kFloat, tFloat, {}, -0.5f, 1.0f, 0.05f};
         o.fmt = L"%+.2f m";
+        o.hook = true;
+        g_opts.push_back(o);
+    }
+    {
+        Option o{6, L"ShoulderSwapKey", L"Shoulder swap key",
+                 L"A key that moves the camera over to Amicia's other shoulder and back, smoothly, while you play.",
+                 kChoice, tInt, {}};
+        o.names = {L"Off", L"Middle mouse", L"Mouse 4", L"Mouse 5", L"F2", L"F3"};
+        o.values = {0, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2, VK_F2, VK_F3};
         o.hook = true;
         g_opts.push_back(o);
     }
@@ -488,6 +505,8 @@ static float CurrentValue(const Option& o) {
 
 static wchar_t g_ini[MAX_PATH];
 #include "camera.h"
+#include "gamepad.h"
+#include "fog.h"
 
 static void ApplyOption(Option& o) {
     if (o.reload || o.action) return;  // ApplyReload / buttons
@@ -496,6 +515,12 @@ static void ApplyOption(Option& o) {
         if (!wcscmp(o.key, L"SunShadowDistance")) {
             o.native = 1.0f;
             cam::g_shadowScale = o.set ? o.value : 1.0f;
+        } else if (!wcscmp(o.key, L"FogDetail")) {
+            o.native = 0.0f;
+            fog::Apply(o.set ? (int)o.value : 0);
+        } else if (!wcscmp(o.key, L"ShoulderSwapKey")) {
+            o.native = 0.0f;
+            cam::g_swapKey = o.set ? (int)o.value : 0;
         } else if (!wcsncmp(o.key, L"Camera", 6)) {  // CameraDistance / CameraShoulder / CameraHeight
             o.native = 0.0f;
             float v = o.set ? o.value : 0.0f;
@@ -860,7 +885,8 @@ static void Paint(HDC dc) {
             text(cost, RECT{h.left, f.bottom - S(46), h.right, f.bottom - S(26)}, cGold, g_fSmall, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
     ReleaseSRWLockShared(&g_optLock);
-    text(L"Click / \x2190\x2192 change    Right-click / Backspace: back to game    Q / E: page",
+    text(pad::g_used ? L"A / D-pad change    X: back to game    LB / RB: page    B or L3+R3: close"
+                     : L"Click / \x2190\x2192 change    Right-click / Backspace: back to game    Q / E: page",
          RECT{f.left, f.bottom - S(22), f.right, f.bottom}, cDim, g_fSmall, DT_LEFT | DT_SINGLELINE);
 
     BitBlt(dc, 0, 0, rc.right, rc.bottom, m, 0, 0, SRCCOPY);
@@ -957,6 +983,7 @@ static void RequestToggle(const char* via) {
 static volatile bool g_msgKeys;
 
 static void PanelKey(UINT vk, bool raw) {
+    pad::g_used = false;  // footer shows keyboard hints again
     if (!raw) g_msgKeys = true;
     else if (g_msgKeys) return;
     PostMessageW(g_panel, WM_APP + 1, vk, 0);
@@ -1028,6 +1055,7 @@ static void InstallInputHooks() {
 }
 
 static LRESULT CALLBACK GameProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (!g_open && cam::IsSwapMessage(msg, wp, lp)) cam::RequestSwap();
     switch (msg) {
         case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_KEYUP: case WM_SYSKEYUP: {
             bool down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
@@ -1143,6 +1171,8 @@ static LRESULT CALLBACK PanelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 HWND fg = GetForegroundWindow();
                 if (((f1 && !prev) || (st & 1)) && (fg == g_game || fg == h)) RequestToggle("poll");
                 prev = f1;
+                if (!g_open && fg == g_game) cam::PollSwapKey(oGetAsyncKeyState);
+                if (fg == g_game || fg == h) pad::Poll(h, g_open, RequestToggle);
                 return 0;
             }
             if (!g_frameHooked && g_settingsValid) {  // Streamline is set up by then
@@ -1202,6 +1232,8 @@ static DWORD WINAPI UiThread(void*) {
     SetTimer(g_panel, 1, 500, nullptr);
     InstallInputHooks();
     cam::Install();
+    pad::Install(&g_open);
+    fog::Install((uint8_t*)GetModuleHandleW(nullptr));
     g_gameProc = (WNDPROC)SetWindowLongPtrW(g_game, GWLP_WNDPROC, (LONG_PTR)GameProc);
     if (!g_gameProc) Log("game window subclass failed: %lu", GetLastError());
     Log("panel ready (scale %.2f); F1 opens it", g_dpi);

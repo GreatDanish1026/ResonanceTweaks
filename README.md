@@ -32,13 +32,26 @@ Don't run it together with another settings ASI that also uses F1.
 The game pauses while its window doesn't have focus, so the panel draws over it without taking focus, and keys
 pressed while it is open don't reach the game.
 
+With a controller (an Xbox pad, or a DualSense through a tool that presents it as one, such as DS5 Bridge or Steam):
+
+| Button | |
+| --- | --- |
+| L3 + R3 (press both sticks) | Open / close |
+| D-pad or left stick up / down | Choose an option (repeats when held) |
+| D-pad or left stick left / right, A | Change it |
+| X | Give it back to the game |
+| LB / RB | Page |
+| B | Close |
+
+While the panel is open the game doesn't see the controller.
+
 ### Presets
 
 | Preset | Cost* | |
 | --- | --- | --- |
 | Game | | The game's own settings |
-| Ultra+ | about 30% | 8K shadow maps, less shadow culling, full-resolution AO and reflections, volumetric fog, every quality at Ultra, 3x draw distance, more terrain and parallax detail |
-| Cinematic | about 45% | Ultra+ plus no shadow culling, 4x draw distance, more terrain and parallax detail again, ray-traced shadows |
+| Ultra+ | about 30% | 8K shadow maps, less shadow culling, full-resolution AO and reflections, volumetric fog (fog detail High), every quality at Ultra, 3x draw distance, more terrain and parallax detail |
+| Cinematic | about 45% | Ultra+ plus no shadow culling, 4x draw distance, more terrain and parallax detail again, ray-traced shadows, fog detail Ultra |
 
 \* Frame time at 4K with DLSS Quality and Ray Reconstruction on an RTX 5080: Game 14.0 ms, Ultra+ 18.3 ms (+31%),
 Cinematic 20.4 ms (+46%) in chapter XIV; 17.2 / 21.7 / 24.7 ms in a heavier scene. Presets leave effects, exposure and
@@ -76,6 +89,7 @@ one shown, everything else as the game has it. Positive costs frame time, negati
 | Lighting | Volumetric light quality | Ultra | Low | **−0.31 ms (−2.3%)** |
 | Lighting | Volumetric fog | Off | On | −0.07 ms (−0.5%) |
 | Lighting | Volumetric fog quality (fog on) | High | Ultra / Low | +0.02 / +0.03 ms (+0.2%) |
+| Lighting | Volumetric fog detail (fog on) | Game | Ultra | about 1% (measured by hand) |
 | Lighting | Light shafts | On | Off | −0.18 ms (−1.3%) |
 | Lighting | Light shaft quality | Ultra | Low | −0.08 ms (−0.6%) |
 | Lighting | Skin scattering | On | Off | −0.23 ms (−1.6%) |
@@ -109,6 +123,14 @@ sharpening, color grading, eye adaptation.
 Ambient occlusion (with full resolution and quality), contact shadows, screen-space reflections (with full
 resolution and quality), volumetric lights, volumetric fog (off in all of the game's presets), light shafts, skin
 scattering (quality isn't in the game's menu), parallax mapping, exposure (−2 to +2 EV, live).
+
+**Volumetric fog detail** (live) makes the fog's light grid finer than the game's highest quality: the game uses
+8-pixel tiles and 64 depth slices, High 6 and 96, Ultra 4 and 128. Light shafts and the fog around lamps get sharper
+edges and flicker less. Ultra costs about 1% at 4K; anything finer drops to single-digit frame rates, so it stops
+there. Needs volumetric fog on.
+
+Ambient occlusion has no radius or strength to change here: with ray-traced shadows on, the game uses ray-traced AO,
+and its parameters made no visible difference even at extreme values.
 
 ### Shadows
 
@@ -147,6 +169,7 @@ unfinished-looking speckle on surfaces and characters lit solid cyan. It isn't i
 | Camera distance | −0.5 to +3 m, live: moves the gameplay camera back (or closer) along its view direction. There is no wall collision for the extra distance, so the camera can pass through walls in tight spots. |
 | Shoulder offset | −1 to +1 m, live: moves the gameplay camera sideways (positive is right). |
 | Camera height | −0.5 to +1 m, live: moves the gameplay camera up or down, keeping its view direction. |
+| Shoulder swap key | Off, middle mouse, mouse 4, mouse 5, F2 or F3. Moves the camera over to Amicia's other shoulder and back, smoothly, while you play. Works with or without a shoulder offset. |
 
 ## Settings file
 

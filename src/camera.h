@@ -107,9 +107,63 @@ static float g_off[3];
 static volatile bool g_offPending;
 static const uintptr_t kTargetCall = 0xf721bd, kEyeCall = 0xf721ef;  // call sites in the gameplay camera function
 
+// Shoulder swap: a key mirrors the camera to the other shoulder; it glides over in about a
+// quarter of a second instead of jumping. The game's own camera already sits to the right of
+// Amicia (about 0.6 m, measured from her screen position at several offsets), so the mirror of
+// a total offset (game + ours) s + b is -(s + b), i.e. ours becomes -s - 2b.
+static const float kGameShoulder = 0.6f;
+static volatile int g_swapKey;          // virtual key, 0 = off
+static volatile float g_sideTarget = 1.0f;  // +1 or -1
+static float g_sideCur = 1.0f;
+static LARGE_INTEGER g_sideTime;
+
+static float SideFactor() {
+    LARGE_INTEGER now, freq;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&freq);
+    float dt = g_sideTime.QuadPart ? (float)(now.QuadPart - g_sideTime.QuadPart) / freq.QuadPart : 0.0f;
+    g_sideTime = now;
+    float t = g_sideTarget, k = dt * 12.0f;
+    if (k > 1.0f || dt < 0) k = 1.0f;
+    g_sideCur += (t - g_sideCur) * k;
+    if (fabsf(t - g_sideCur) < 0.002f) g_sideCur = t;
+    return g_sideCur;
+}
+
+// The key arrives as a window message (GameProc) and is also polled every 30 ms from the
+// panel's timer; the same press is acted on once.
+static void RequestSwap() {
+    static volatile LONG last;
+    LONG now = (LONG)GetTickCount(), l = last;
+    if (now - l < 200 || InterlockedCompareExchange(&last, now, l) != l) return;
+    g_sideTarget = -g_sideTarget;
+}
+
+static void PollSwapKey(SHORT(WINAPI* keyState)(int)) {
+    static bool prev;
+    int vk = g_swapKey;
+    bool down = vk && keyState(vk) < 0;
+    if (down && !prev) RequestSwap();
+    prev = down;
+}
+
+// Window message for the swap key? (keys: first press only, not auto-repeat)
+static bool IsSwapMessage(UINT msg, WPARAM wp, LPARAM lp) {
+    int vk = g_swapKey;
+    if (!vk) return false;
+    switch (msg) {
+        case WM_KEYDOWN: case WM_SYSKEYDOWN: return (int)wp == vk && !(lp & (1 << 30));
+        case WM_MBUTTONDOWN: return vk == VK_MBUTTON;
+        case WM_XBUTTONDOWN: return vk == (HIWORD(wp) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2);
+    }
+    return false;
+}
+
 static void __fastcall hkSetTarget(void* cam, const float* p) {
     uintptr_t rva = (uintptr_t)_ReturnAddress() - g_mod;
-    float back = g_camBack, side = g_camSide, up = g_camUp;
+    float sf = SideFactor();  // +1 the normal side, -1 mirrored
+    float back = g_camBack, side = sf * (g_camSide + kGameShoulder) - kGameShoulder, up = g_camUp;
+    if (fabsf(side) < 1e-5f) side = 0;
     uint8_t* comp = g_component;
     if (rva != kTargetCall + 5 || !comp || (back == 0 && side == 0 && up == 0)) return oSetTarget(cam, p);
     const float* eye = (const float*)(comp + 0x2c0);
