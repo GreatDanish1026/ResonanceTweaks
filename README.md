@@ -51,7 +51,7 @@ While the panel is open the game doesn't see the controller.
 | --- | --- | --- |
 | Game | | The game's own settings |
 | Ultra+ | about 30% | 8K shadow maps, less shadow culling, full-resolution AO and reflections, volumetric fog (fog detail High), every quality at Ultra, 3x draw distance, more terrain and parallax detail |
-| Cinematic | about 45% | Ultra+ plus no shadow culling, 4x draw distance, more terrain and parallax detail again, ray-traced shadows, fog detail Ultra |
+| Cinematic | about 45% | Ultra+ plus no shadow culling, 4x draw distance, more terrain and parallax detail again, ray-traced shadows (experimental), fog detail Ultra |
 
 \* Frame time at 4K with DLSS Quality and Ray Reconstruction on an RTX 5080: Game 14.0 ms, Ultra+ 18.3 ms (+31%),
 Cinematic 20.4 ms (+46%) in chapter XIV; 17.2 / 21.7 / 24.7 ms in a heavier scene. Presets leave effects, exposure and
@@ -147,13 +147,17 @@ Object draw distance, foliage draw distance (0.2x to 5x; Ultra is 2x), terrain d
 are baked into objects when they load, so the add-on hands them to the game's own settings path and the game
 rebuilds them live within a couple of seconds.
 
-### Ray tracing
+### Ray tracing (experimental)
+
+Everything on this page is experimental: the game's own lighting is built and tuned without ray tracing, and none
+of these modes is officially part of it (Ray Reconstruction and ray-traced GI aren't in its menu at all). They work
+in the scenes tested, but expect rough edges elsewhere.
 
 | Option | |
 | --- | --- |
-| DLSS Ray Reconstruction | The game has a Ray Reconstruction mode that its menu doesn't show. On: DLSS with NVIDIA's AI denoiser, cleaner ray-traced shadows and a steadier image (about 10 fps at 4K on an RTX 5080). Applies at the next game start (the row says `restart`). Needs an NVIDIA RTX card and the two DLLs above. |
-| Ray-traced shadows | The game's own option, live. Also switches ambient occlusion to ray-traced AO, and covers lamps and torches as well as the sun. Best with Ray Reconstruction. Heavy: about 15 fps at 4K. |
-| Ray-traced GI | The game's hidden Photon GI, live: switches on its ray-traced reflections and Photon GI together (GI does nothing without the reflections). In sunny scenes, sunlit ground bounces warm light into walls and shaded areas. In dark, wet places, the ray-traced reflections replace the shine from the game's reflection probes, so wet floors and metal look much less glossy. About free on an RTX 5080. Needs ray-traced shadows: without them the picture breaks up into blocky noise, so it stays off (the row says `needs RT shadows`) until they are on. |
+| Ray Reconstruction (experimental) | The game has a Ray Reconstruction mode that its menu doesn't show. On: DLSS with NVIDIA's AI denoiser, cleaner ray-traced shadows and a steadier image (about 10 fps at 4K on an RTX 5080). Applies at the next game start (the row says `restart`). Needs an NVIDIA RTX card and the two DLLs above. |
+| Ray-traced shadows (experimental) | The game's own option, live. Also switches ambient occlusion to ray-traced AO, and covers lamps and torches as well as the sun. Best with Ray Reconstruction. Heavy: about 15 fps at 4K. |
+| Ray-traced GI (experimental) | The game's hidden Photon GI, live: switches on its ray-traced reflections and Photon GI together (GI does nothing without the reflections). In sunny scenes, sunlit ground bounces warm light into walls and shaded areas. In dark, wet places, the ray-traced reflections replace the shine from the game's reflection probes, so wet floors and metal look much less glossy. About free on an RTX 5080. Needs ray-traced shadows: without them the picture breaks up into blocky noise, so it stays off (the row says `needs RT shadows`) until they are on. |
 
 Everything that can go into the ray-traced scene (characters, foliage, terrain, buildings) is already in it by
 default.

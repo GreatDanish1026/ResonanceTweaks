@@ -308,16 +308,16 @@ static void BuildOptions() {
     // give ray-traced bounce light at about no cost (measured 2026-12-08, save XIV). So one
     // option drives both.
     {
-        Option o{5, L"RayReconstruction", L"DLSS Ray Reconstruction",
+        Option o{5, L"RayReconstruction", L"Ray Reconstruction (experimental)",
                  L"The game's own Ray Reconstruction mode (not in its menu): DLSS with NVIDIA's AI denoiser. Cleaner ray-traced shadows and a more stable image; costs about 10 fps at 4K. Applies the next time the game starts. On replaces the game's anti-aliasing choice; Off goes back to it.",
                  kToggle, tByte, {}};
         o.restart = true;
         g_opts.push_back(o);
     }
-    AddToggle(5, L"RTShadows", L"Ray-traced shadows", 0x80,
+    AddToggle(5, L"RTShadows", L"Ray-traced shadows (experimental)", 0x80,
               L"Ray-traced sun and light shadows (the game's own option); also switches ambient occlusion to ray-traced AO. Best with Ray Reconstruction on. Heavy: about -15 fps at 4K.");
     {
-        Option o{5, L"RTGI", L"Ray-traced GI",
+        Option o{5, L"RTGI", L"Ray-traced GI (experimental)",
                  L"The game's hidden Photon GI (not in its menu): ray-traced bounce light, e.g. sunlit ground lighting walls and "
                  L"shaded areas. A big change in sunny scenes; costs about nothing on an RTX 5080. Only works together with "
                  L"ray-traced shadows (without them the picture breaks up), so it stays off while those are off.",
@@ -799,7 +799,7 @@ static std::wstring ValueText(const Option& o, float v) {
 }
 
 // layout
-static const int kW = 760, kH = 800, kHeader = 92, kTabs = 44, kRowH = 36, kFooter = 156;
+static const int kW = 760, kH = 812, kHeader = 92, kTabs = 56, kRowH = 36, kFooter = 156;
 
 static RECT RowRect(int vis) {
     int top = S(kHeader + kTabs) + vis * S(kRowH) - g_scroll;
@@ -831,7 +831,13 @@ static void Paint(HDC dc) {
     for (int i = 0; i < kPageCount; ++i) {
         RECT t{S(16) + i * tw, S(kHeader), S(16) + (i + 1) * tw, S(kHeader + kTabs) - S(8)};
         if (i == g_page) fill(t, cRow);
-        text(kPages[i], t, i == g_page ? cGold : cDim, g_fBody, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        if (i == 5) {  // Ray tracing: the game doesn't officially offer these, so the tab says so
+            int mid = (t.top + t.bottom) / 2 + S(4);
+            text(kPages[i], RECT{t.left, t.top, t.right, mid}, i == g_page ? cGold : cDim, g_fBody, DT_CENTER | DT_BOTTOM | DT_SINGLELINE);
+            text(L"experimental", RECT{t.left, mid, t.right, t.bottom}, cGold, g_fSmall, DT_CENTER | DT_TOP | DT_SINGLELINE);
+        } else {
+            text(kPages[i], t, i == g_page ? cGold : cDim, g_fBody, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
     }
     fill(RECT{S(16), S(kHeader + kTabs) - S(8), rc.right - S(16), S(kHeader + kTabs) - S(7)}, cLine);
 
