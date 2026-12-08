@@ -29,8 +29,19 @@ static bool ScaleCaller(uintptr_t rva) {
     return false;
 }
 
+// The gameplay caller keeps its camera component in rbx; a stub in front of the hook saves it.
+static volatile uintptr_t g_rbx;
+static uint8_t* volatile g_component;
+
 static void __fastcall hkSetFov(void* camera, float fov) {
     uintptr_t rva = (uintptr_t)_ReturnAddress() - g_mod;
+    if (rva == kFovCallers[0]) {
+        uint8_t* c = (uint8_t*)g_rbx;
+        if (c != g_component) {
+            g_component = c;
+            Log("camera: gameplay camera component %p", c);
+        }
+    }
     LONG n = g_seenCount;
     bool known = false;
     for (LONG i = 0; i < n && !known; ++i) known = (uintptr_t)g_seen[i] == rva;
@@ -83,6 +94,56 @@ static uintptr_t __fastcall hkCascades(uint8_t* view, void* a, void* b) {
     return oCascades(view, a, b);
 }
 
+// Camera distance, shoulder offset and height. The gameplay camera function ends by storing its
+// eye at component+0x2c0, then handing the look-at target to the camera (game+18f1a20, called at
+// game+f721bd) and the eye to the camera's scene node (generic node SetPosition, called at
+// game+f721ef). Both points get the same offset: back along the view direction, sideways and up,
+// so the view direction is kept. The game recomputes both every frame, so nothing accumulates.
+// There is no collision for the extra distance.
+static void(__fastcall* oSetTarget)(void* cam, const float* p);
+static uintptr_t(__fastcall* oSetNodePos)(void* node, const float* p);
+static volatile float g_camBack, g_camSide, g_camUp;  // metres
+static float g_off[3];
+static volatile bool g_offPending;
+static const uintptr_t kTargetCall = 0xf721bd, kEyeCall = 0xf721ef;  // call sites in the gameplay camera function
+
+static void __fastcall hkSetTarget(void* cam, const float* p) {
+    uintptr_t rva = (uintptr_t)_ReturnAddress() - g_mod;
+    float back = g_camBack, side = g_camSide, up = g_camUp;
+    uint8_t* comp = g_component;
+    if (rva != kTargetCall + 5 || !comp || (back == 0 && side == 0 && up == 0)) return oSetTarget(cam, p);
+    const float* eye = (const float*)(comp + 0x2c0);
+    float f[3] = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]};
+    float len = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    if (!(len > 1e-4f && len < 1e4f)) return oSetTarget(cam, p);
+    for (float& x : f) x /= len;
+    float r[3] = {-f[2], 0, f[0]};  // horizontal, perpendicular to the view (Y is up)
+    float rl = sqrtf(r[0] * r[0] + r[2] * r[2]);
+    if (rl > 1e-4f) r[0] /= rl, r[2] /= rl;
+    for (int i = 0; i < 3; ++i) g_off[i] = -f[i] * back + r[i] * side;
+    g_off[1] += up;
+    g_offPending = true;
+    float q[3] = {p[0] + g_off[0], p[1] + g_off[1], p[2] + g_off[2]};
+    oSetTarget(cam, q);
+}
+
+static uintptr_t __fastcall hkSetNodePos(void* node, const float* p) {
+    if (g_offPending && (uintptr_t)_ReturnAddress() - g_mod == kEyeCall + 5) {
+        g_offPending = false;
+        float q[3] = {p[0] + g_off[0], p[1] + g_off[1], p[2] + g_off[2]};
+        return oSetNodePos(node, q);
+    }
+    return oSetNodePos(node, p);
+}
+
+static uint8_t* CallTarget(uint8_t* base, uintptr_t site) {
+    uint8_t* c = base + site;
+    if (*c != 0xE8) return nullptr;
+    int32_t rel;
+    memcpy(&rel, c + 1, 4);
+    return c + 5 + rel;
+}
+
 static uint8_t* FindCode(uint8_t* base, const uint8_t* pat, size_t n) {
     auto nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
     auto sec = IMAGE_FIRST_SECTION(nt);
@@ -96,8 +157,7 @@ static uint8_t* FindCode(uint8_t* base, const uint8_t* pat, size_t n) {
     return nullptr;
 }
 
-static void InstallShadows() {
-    auto base = (uint8_t*)GetModuleHandleW(nullptr);
+static void InstallShadows(uint8_t* base) {
     // Prologue up to the stack-probe call (its displacement is relative, so left out).
     static const uint8_t pat[] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x4C, 0x24, 0x08, 0x55, 0x56,
                                   0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8D, 0xAC,
@@ -111,31 +171,52 @@ static void InstallShadows() {
     Log("shadows: cascade setup hooked at game+%llx", (unsigned long long)(f - base));
 }
 
+// The distance/offset hooks rely on fixed call sites in the gameplay camera function, so each one
+// is checked to call what it should; any mismatch (another game version) leaves them off.
+static void InstallOffsets(uint8_t* base, uint8_t* fovSetter) {
+    static const uint8_t posPat[] = {0xF2, 0x0F, 0x10, 0x02, 0xF2, 0x0F, 0x11, 0x81, 0x88, 0x04, 0x00, 0x00,
+                                     0x8B, 0x42, 0x08, 0x89, 0x81, 0x90, 0x04, 0x00, 0x00, 0xC3};
+    uint8_t* sp = FindCode(base, posPat, sizeof posPat);
+    uint8_t* np = CallTarget(base, kEyeCall);
+    if (!sp || CallTarget(base, kTargetCall) != sp || !np || CallTarget(base, kFovCallers[0] - 5) != fovSetter) {
+        Log("camera: gameplay camera code differs from this add-on's game version; distance/offset off");
+        return;
+    }
+    if (MH_CreateHook(sp, (void*)hkSetTarget, (void**)&oSetTarget) == MH_OK && MH_EnableHook(sp) == MH_OK &&
+        MH_CreateHook(np, (void*)hkSetNodePos, (void**)&oSetNodePos) == MH_OK && MH_EnableHook(np) == MH_OK)
+        Log("camera: target setter game+%llx and node setter game+%llx hooked", (unsigned long long)(sp - base),
+            (unsigned long long)(np - base));
+    else
+        Log("camera: distance/offset hooks failed");
+}
+
 static void Install() {
-    InstallShadows();
     auto base = (uint8_t*)GetModuleHandleW(nullptr);
     g_mod = (uintptr_t)base;
-    auto nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
-    auto sec = IMAGE_FIRST_SECTION(nt);
+    InstallShadows(base);
     static const uint8_t pat[] = {0xF3, 0x0F, 0x11, 0x89, 0xD0, 0x03, 0x00, 0x00, 0xC3};
     uint8_t* found = nullptr;
-    for (int i = 0; i < nt->FileHeader.NumberOfSections && !found; ++i, ++sec) {
-        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
-        uint8_t* p = base + sec->VirtualAddress;
-        uint8_t* end = p + sec->Misc.VirtualSize - sizeof(pat);
-        for (; p < end; ++p)
-            if (p[0] == 0xF3 && !memcmp(p, pat, sizeof(pat))) {
-                if (p[-1] != 0xCC && p[-1] != 0xC3) continue;  // function start only
-                found = p;
-                break;
-            }
+    for (uint8_t* p = base; !found && (p = FindCode(p, pat, sizeof pat)) != nullptr;) {
+        if (p[-1] == 0xCC || p[-1] == 0xC3) found = p;  // function start only
+        else break;
     }
     if (!found) { Log("camera: FOV setter not found"); return; }
-    if (MH_CreateHook(found, (void*)hkSetFov, (void**)&oSetFov) != MH_OK || MH_EnableHook(found) != MH_OK) {
+    // Stub in front of the hook: mov rax, &g_rbx; mov [rax], rbx; mov rax, hkSetFov; jmp rax
+    auto stub = (uint8_t*)VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!stub) { Log("camera: no stub memory"); return; }
+    uint8_t* s = stub;
+    auto imm64 = [&](uint64_t v) { memcpy(s, &v, 8), s += 8; };
+    *s++ = 0x48, *s++ = 0xB8, imm64((uint64_t)&g_rbx);
+    *s++ = 0x48, *s++ = 0x89, *s++ = 0x18;
+    *s++ = 0x48, *s++ = 0xB8, imm64((uint64_t)&hkSetFov);
+    *s++ = 0xFF, *s++ = 0xE0;
+    FlushInstructionCache(GetCurrentProcess(), stub, 64);
+    if (MH_CreateHook(found, stub, (void**)&oSetFov) != MH_OK || MH_EnableHook(found) != MH_OK) {
         Log("camera: FOV hook failed");
         return;
     }
     Log("camera: FOV setter hooked at game+%llx", (unsigned long long)(found - base));
+    InstallOffsets(base, found);
 }
 
 }  // namespace cam

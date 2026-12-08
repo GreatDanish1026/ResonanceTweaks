@@ -144,6 +144,9 @@ unfinished-looking speckle on surfaces and characters lit solid cyan. It isn't i
 | Option | |
 | --- | --- |
 | Field of view | 35 to 90 degrees vertical, live (the game uses 50, about 80 horizontal at 16:9). Only the gameplay camera changes; zooms such as aiming keep their ratio. |
+| Camera distance | −0.5 to +3 m, live: moves the gameplay camera back (or closer) along its view direction. There is no wall collision for the extra distance, so the camera can pass through walls in tight spots. |
+| Shoulder offset | −1 to +1 m, live: moves the gameplay camera sideways (positive is right). |
+| Camera height | −0.5 to +1 m, live: moves the gameplay camera up or down, keeping its view direction. |
 
 ## Settings file
 

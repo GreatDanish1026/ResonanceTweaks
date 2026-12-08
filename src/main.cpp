@@ -322,7 +322,32 @@ static void BuildOptions() {
                  L"Vertical field of view in gameplay, live. The game uses 50 degrees (about 80 horizontal at 16:9). "
                  L"Zooms such as aiming keep their ratio. Wider shows more but costs a little.",
                  kFloat, tFloat, {}, 35.0f, 90.0f, 1.0f};
-        o.fmt = L"%.0f°";
+        o.fmt = L"%.0f\u00b0";  // escaped: the source is compiled as code page 1252
+        o.hook = true;
+        g_opts.push_back(o);
+    }
+    {
+        Option o{6, L"CameraDistance", L"Camera distance",
+                 L"Moves the gameplay camera further back (or closer), live, keeping its view direction. "
+                 L"There is no wall collision for the extra distance, so it can pass through walls in tight spots.",
+                 kFloat, tFloat, {}, -0.5f, 3.0f, 0.1f};
+        o.fmt = L"%+.1f m";
+        o.hook = true;
+        g_opts.push_back(o);
+    }
+    {
+        Option o{6, L"CameraShoulder", L"Shoulder offset",
+                 L"Moves the gameplay camera sideways, live: positive to the right, negative to the left.",
+                 kFloat, tFloat, {}, -1.0f, 1.0f, 0.05f};
+        o.fmt = L"%+.2f m";
+        o.hook = true;
+        g_opts.push_back(o);
+    }
+    {
+        Option o{6, L"CameraHeight", L"Camera height",
+                 L"Moves the gameplay camera up or down, live, keeping its view direction.",
+                 kFloat, tFloat, {}, -0.5f, 1.0f, 0.05f};
+        o.fmt = L"%+.2f m";
         o.hook = true;
         g_opts.push_back(o);
     }
@@ -461,6 +486,7 @@ static float CurrentValue(const Option& o) {
     return ReadField(o, o.offs[0]);
 }
 
+static wchar_t g_ini[MAX_PATH];
 #include "camera.h"
 
 static void ApplyOption(Option& o) {
@@ -470,6 +496,12 @@ static void ApplyOption(Option& o) {
         if (!wcscmp(o.key, L"SunShadowDistance")) {
             o.native = 1.0f;
             cam::g_shadowScale = o.set ? o.value : 1.0f;
+        } else if (!wcsncmp(o.key, L"Camera", 6)) {  // CameraDistance / CameraShoulder / CameraHeight
+            o.native = 0.0f;
+            float v = o.set ? o.value : 0.0f;
+            if (!wcscmp(o.key, L"CameraDistance")) cam::g_camBack = v;
+            else if (!wcscmp(o.key, L"CameraShoulder")) cam::g_camSide = v;
+            else cam::g_camUp = v;
         } else {
             o.native = cam::kGameFovDeg;
             cam::g_scale = o.set ? o.value / cam::kGameFovDeg : 1.0f;
@@ -626,7 +658,7 @@ static void ApplyReload() {
 
 // ---------------------------------------------------------------- ini
 
-static wchar_t g_ini[MAX_PATH];
+// g_ini is declared above, before camera.h
 
 static void LoadIni() {
     for (auto& o : g_opts) {
