@@ -113,6 +113,7 @@ struct Option {
     bool entry = false;     // also written into the game's settings entry (see WriteBoth)
     bool mgr = false;       // float field of the settings manager, not the settings struct
     bool preset = false;    // the preset chooser (sets other options; see ApplyPreset)
+    int action = 0;         // a button: 1 measure each option, 2 measure presets (measure.h)
     // state
     bool set = false;       // overriding the game
     float value = 0;        // our value (stored representation)
@@ -136,7 +137,8 @@ struct Preset {
 static const Preset kPresets[] = {
     {L"Game", {}},
     // Measured 2026-12-07 (4K, DLSS Quality + RR, RTX 5080): Game 17.2 ms, Ultra+ 21.7 ms,
-    // Cinematic 24.7 ms. 8K shadow maps alone are about +2.3 ms over 4K.
+    // Cinematic 24.7 ms. 8K shadow maps alone are about +2.3 ms over 4K. Measure presets
+    // 2026-12-08 (save XIV): Game 14.0, Ultra+ 18.3 (+31%), Cinematic 20.4 ms (+46%).
     {L"Ultra+", {{L"ShadowMapSize", 8192.f}, {L"SunShadowCulling", 0.05f}, {L"LocalShadowCulling", 0.01f},
                  {L"AOFullRes", 1.f}, {L"AOQuality", 3.f}, {L"SSRHalfRes", 0.f}, {L"SSRQuality", 3.f},
                  {L"VolumetricFog", 1.f}, {L"VolumetricFogQuality", 3.f}, {L"VolumetricLightQuality", 3.f},
@@ -168,12 +170,23 @@ static void BuildOptions() {
     // Presets
     {
         Option o{0, L"Preset", L"Quality preset",
-                 L"Ultra+ (about 25% slower): 8K shadow maps, full-res AO and reflections, volumetric fog, all at Ultra, 3x draw distance. "
+                 L"Ultra+ (about 30% slower): 8K shadow maps, full-res AO and reflections, volumetric fog, all at Ultra, 3x draw distance. "
                  L"Cinematic (about 45% slower): adds no shadow culling, 4x draw distance, more terrain detail, ray-traced shadows. "
                  L"Effects, exposure and Ray Reconstruction are left alone.",
                  kChoice, tInt, {}};
         for (const auto& p : kPresets) o.names.push_back(p.name);
         o.preset = true;
+        g_opts.push_back(o);
+    }
+    {
+        Option o{0, L"MeasureOptions", L"Measure each option",
+                 L"Measures the cost of each option on the Lighting, Shadows, Detail and Ray tracing pages against the game's "
+                 L"settings (about 6 minutes). Stand still, don't touch anything; a beep says it's done. Costs then show below each option's help.",
+                 kToggle, tByte, {}};
+        o.action = 1;
+        g_opts.push_back(o);
+        o.key = L"MeasurePresets", o.label = L"Measure presets", o.action = 2;
+        o.help = L"Measures Game, Ultra+ and Cinematic here (about 30 seconds). The panel closes; a beep says it's done.";
         g_opts.push_back(o);
     }
 
@@ -287,7 +300,7 @@ static void BuildOptions() {
               L"Ray-traced sun and light shadows (the game's own option); also switches ambient occlusion to ray-traced AO. Best with Ray Reconstruction on. Heavy: about -15 fps at 4K.");
 
     // Every plain settings-struct option also goes into the game's settings entry (WriteBoth).
-    for (auto& o : g_opts) o.entry = !o.reload && !o.restart && !o.preset && !o.mgr;
+    for (auto& o : g_opts) o.entry = !o.reload && !o.restart && !o.preset && !o.mgr && !o.action;
 }
 
 static uint8_t** g_mgrPtr;  // global holding the settings manager (FindReloadPath)
@@ -421,7 +434,7 @@ static float CurrentValue(const Option& o) {
 }
 
 static void ApplyOption(Option& o) {
-    if (o.reload) return;  // ApplyReload
+    if (o.reload || o.action) return;  // ApplyReload / buttons
     if (o.restart) { o.native = g_rrSession, o.haveNative = true; return; }
     if (o.preset) { o.native = (float)CurrentPreset(), o.haveNative = true; return; }
     if (o.mgr && !Mgr()) return;
@@ -578,7 +591,7 @@ static void LoadIni() {
     for (auto& o : g_opts) {
         wchar_t buf[64];
         GetPrivateProfileStringW(L"Settings", o.key, L"", buf, 64, g_ini);
-        if (!buf[0]) continue;
+        if (!buf[0] || o.action) continue;
         float v = (float)_wtof(buf);
         if (o.kind == kToggle) v = v != 0;
         else if (o.kind == kChoice) v = ChoiceValue(o, ChoiceIndex(o, v));
@@ -616,6 +629,7 @@ static void SaveOption(const Option& o) {
 // ---------------------------------------------------------------- apply thread
 
 static volatile bool g_quit;
+static void MeasureTick();
 
 static DWORD WINAPI ApplyThread(void*) {
     while (!g_quit) {
@@ -633,6 +647,7 @@ static DWORD WINAPI ApplyThread(void*) {
         }
         if (g_settingsValid) {
             AcquireSRWLockExclusive(&g_optLock);
+            MeasureTick();
             for (auto& o : g_opts) ApplyOption(o);
             __try {
                 ApplyReload();
@@ -658,6 +673,8 @@ static const COLORREF cBg = RGB(18, 17, 15), cPanel = RGB(28, 26, 23), cRow = RG
                       cText = RGB(226, 218, 200), cDim = RGB(140, 132, 116), cGold = RGB(201, 164, 92),
                       cSet = RGB(240, 200, 120), cLine = RGB(70, 64, 54);
 
+#include "measure.h"
+
 static int S(int v) { return (int)lroundf(v * g_dpi); }
 
 static std::vector<int> PageRows() {
@@ -676,7 +693,7 @@ static std::wstring ValueText(const Option& o, float v) {
 }
 
 // layout
-static const int kW = 640, kH = 760, kHeader = 92, kTabs = 44, kRowH = 36, kFooter = 118;
+static const int kW = 640, kH = 780, kHeader = 92, kTabs = 44, kRowH = 36, kFooter = 140;
 
 static RECT RowRect(int vis) {
     int top = S(kHeader + kTabs) + vis * S(kRowH) - g_scroll;
@@ -732,6 +749,10 @@ static void Paint(HDC dc) {
             else if ((shown != 0) != g_rrSession) val += L"  \x2022 restart";
         }
         bool hot = o.set;
+        if (o.action) {
+            val = g_m.mode == o.action ? L"Running..." : L"Start";
+            hot = false;
+        }
         if (o.preset) {
             int p = CurrentPreset();
             val = p < 0 ? L"Custom" : kPresets[p].name;
@@ -752,8 +773,18 @@ static void Paint(HDC dc) {
     fill(RECT{f.left, f.top, f.right, f.top + 1}, cLine);
     if (g_sel >= 0 && g_sel < (int)rows.size()) {
         const Option& o = g_opts[rows[g_sel]];
-        RECT h{f.left + S(4), f.top + S(10), f.right - S(4), f.bottom - S(28)};
+        RECT h{f.left + S(4), f.top + S(10), f.right - S(4), f.bottom - S(50)};
         text(o.help, h, cText, g_fSmall, DT_LEFT | DT_WORDBREAK);
+        std::wstring cost;
+        if (o.action) {
+            cost = g_measureNote;
+            if (o.action == 2 && g_costs.count(L"Preset")) cost += (cost.empty() ? L"" : L"  \x2022  ") + g_costs[L"Preset"];
+            else if (o.action == 1 && g_costs.count(L"Base")) cost += (cost.empty() ? L"" : L"  \x2022  ") + std::wstring(L"Game measured at ") + g_costs[L"Base"];
+        } else if (g_costs.count(o.key)) {
+            cost = L"Measured: " + g_costs[o.key];
+        }
+        if (!cost.empty())
+            text(cost, RECT{h.left, f.bottom - S(46), h.right, f.bottom - S(26)}, cGold, g_fSmall, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
     ReleaseSRWLockShared(&g_optLock);
     text(L"Click / \x2190\x2192 change    Right-click / Backspace: back to game    Q / E: page",
@@ -765,11 +796,20 @@ static void Paint(HDC dc) {
     DeleteDC(m);
 }
 
+static void ShowPanel(bool show);
+
 static void Change(int dir) {  // dir -1/+1 changes, 0 resets to game
     AcquireSRWLockExclusive(&g_optLock);
     auto rows = PageRows();
     if (g_sel < 0 || g_sel >= (int)rows.size()) { ReleaseSRWLockExclusive(&g_optLock); return; }
     Option& o = g_opts[rows[g_sel]];
+    if (o.action) {
+        bool start = dir != 0 && !g_m.mode;
+        if (start) g_measureRequest = o.action, g_measureNote = L"Starting...";
+        ReleaseSRWLockExclusive(&g_optLock);
+        if (start) ShowPanel(false);  // the panel window would be in the measurement
+        return;
+    }
     if (o.preset) {
         int cur = CurrentPreset();
         int next = dir == 0 ? 0 : cur < 0 ? (dir > 0 ? 1 : 0) : (std::max)(0, (std::min)(kPresetCount - 1, cur + dir));
@@ -1032,6 +1072,10 @@ static LRESULT CALLBACK PanelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 prev = f1;
                 return 0;
             }
+            if (!g_frameHooked && g_settingsValid) {  // Streamline is set up by then
+                static int ticks;
+                if (++ticks >= 10) TryFrameHook();
+            }
             InvalidateRect(h, nullptr, FALSE);  // refresh "Game (x)" values
             return 0;
         case WM_NCHITTEST: {
@@ -1115,6 +1159,7 @@ static DWORD WINAPI InitThread(void*) {
     }
     BuildOptions();
     LoadIni();
+    LoadCosts();
     int n = 0;
     for (auto& o : g_opts) n += o.set;
     Log("%zu options, %d overridden in %ls", g_opts.size(), n, g_ini);

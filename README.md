@@ -36,12 +36,37 @@ pressed while it is open don't reach the game.
 | Preset | Cost* | |
 | --- | --- | --- |
 | Game | | The game's own settings |
-| Ultra+ | about 25% | 8K shadow maps, less shadow culling, full-resolution AO and reflections, volumetric fog, every quality at Ultra, 3x draw distance, more terrain and parallax detail |
+| Ultra+ | about 30% | 8K shadow maps, less shadow culling, full-resolution AO and reflections, volumetric fog, every quality at Ultra, 3x draw distance, more terrain and parallax detail |
 | Cinematic | about 45% | Ultra+ plus no shadow culling, 4x draw distance, more terrain and parallax detail again, ray-traced shadows |
 
-\* Frame time at 4K with DLSS Quality and Ray Reconstruction on an RTX 5080 (Game 17.2 ms, Ultra+ 21.7 ms, Cinematic
-24.7 ms). Presets leave effects, exposure and Ray Reconstruction alone. Changing any option afterwards shows
-`Custom`.
+\* Frame time at 4K with DLSS Quality and Ray Reconstruction on an RTX 5080: Game 14.0 ms, Ultra+ 18.3 ms (+31%),
+Cinematic 20.4 ms (+46%) in chapter XIV; 17.2 / 21.7 / 24.7 ms in a heavier scene. Presets leave effects, exposure and
+Ray Reconstruction alone. Changing any option afterwards shows `Custom`.
+
+#### Measuring costs
+
+**Measure each option** (Presets page) times every option on the Lighting, Shadows, Detail and Ray tracing pages, one
+at a time, against the game's own settings (about 6 minutes; stand still and don't touch anything). **Measure
+presets** does the same for the presets (about 30 seconds). The panel closes while it runs, a beep says it's done,
+and each option then shows its measured cost under its help text. Results are also in `ResonanceTweaks.log` and the
+ini's `[Costs]`. Leaving the game (alt-tab) or opening the panel stops it; your settings are put back either way.
+
+Frame time comes from the game's own per-frame markers for NVIDIA's latency tools, so with frame generation on it
+times rendered frames, not generated ones.
+
+Measured in chapter XIV (4K, DLSS Quality + Ray Reconstruction, RTX 5080, game settings at Ultra: 13.9 ms):
+
+| Option | Cost |
+| --- | --- |
+| Shadow map resolution 8192 / 4096 | +3.8 ms (+27%) / +1.2 ms (+8%) |
+| Ray-traced shadows | +2.3 ms (+16%) |
+| AO at full resolution | +0.5 ms (+3%) |
+| Object draw distance 4x / 3x | +0.2 ms / +0.1 ms |
+| Volumetric lights off / quality Low | −1.0 ms (−7%) / −0.3 ms |
+| Skin scattering off, light shafts off | −0.2 ms each |
+| Everything else (volumetric fog, reflections, contact shadows, culling, foliage, terrain, parallax, qualities) | within ±0.1 ms |
+
+Draw distance and culling depend on the view: an open vista costs more than this enclosed spot.
 
 ### Effects
 
