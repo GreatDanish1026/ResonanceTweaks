@@ -1181,7 +1181,7 @@ static LRESULT CALLBACK PanelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 if (((f1 && !prev) || (st & 1)) && (fg == g_game || fg == h)) RequestToggle("poll");
                 prev = f1;
                 if (!g_open && fg == g_game) cam::PollSwapKey(oGetAsyncKeyState);
-                if (fg == g_game || fg == h) pad::Poll(h, g_open, RequestToggle);
+                pad::Poll();
                 return 0;
             }
             if (!g_frameHooked && g_settingsValid) {  // Streamline is set up by then
@@ -1241,7 +1241,7 @@ static DWORD WINAPI UiThread(void*) {
     SetTimer(g_panel, 1, 500, nullptr);
     InstallInputHooks();
     cam::Install();
-    pad::Install(&g_open);
+    pad::Install(&g_open, g_panel, g_game, RequestToggle);
     fog::Install((uint8_t*)GetModuleHandleW(nullptr));
     g_gameProc = (WNDPROC)SetWindowLongPtrW(g_game, GWLP_WNDPROC, (LONG_PTR)GameProc);
     if (!g_gameProc) Log("game window subclass failed: %lu", GetLastError());

@@ -32,7 +32,7 @@ Don't run it together with another settings ASI that also uses F1.
 The game pauses while its window doesn't have focus, so the panel draws over it without taking focus, and keys
 pressed while it is open don't reach the game.
 
-With a controller (an Xbox pad, or a DualSense through a tool that presents it as one, such as DS5 Bridge or Steam):
+With a controller (an Xbox pad, or a DualSense; for a DualSense, Cross is A, Square is X, Circle is B, L1 / R1 are LB / RB):
 
 | Button | |
 | --- | --- |
