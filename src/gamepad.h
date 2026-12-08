@@ -114,24 +114,29 @@ static void TryGameInput() {
 static void Poll() {
     static DWORD giTry;
     if (!g_giDone && GetTickCount() - giTry > 5000) giTry = GetTickCount(), TryGameInput();
-    XINPUT_STATE st{};
+    // Every connected pad is read and their buttons combined: a bridge tool can hold index 0 with
+    // an idle virtual pad while the real one is at index 1. Indices with no pad are slow to query,
+    // so they are only retried twice a second.
     auto get = oXInputGetState ? oXInputGetState : XInputGetState;
-    static DWORD lastIndex, nextTry;
+    static bool connected[4];
+    static DWORD nextScan;
     DWORD now = GetTickCount();
-    bool ok = get(lastIndex, &st) == ERROR_SUCCESS;
-    if (!ok && now >= nextTry) {  // look for another pad at most twice a second (missing pads are slow to query)
-        nextTry = now + 500;
-        for (DWORD i = 0; i < 4 && !ok; ++i)
-            if (i != lastIndex && get(i, &st) == ERROR_SUCCESS) lastIndex = i, ok = true;
+    bool scan = now >= nextScan;
+    if (scan) nextScan = now + 500;
+    WORD b = 0;
+    for (DWORD i = 0; i < 4; ++i) {
+        if (!connected[i] && !scan) continue;
+        XINPUT_STATE st{};
+        connected[i] = get(i, &st) == ERROR_SUCCESS;
+        if (!connected[i]) continue;
+        const XINPUT_GAMEPAD& g = st.Gamepad;
+        b |= g.wButtons;
+        if (g.sThumbLY > 16000) b |= XINPUT_GAMEPAD_DPAD_UP;
+        if (g.sThumbLY < -16000) b |= XINPUT_GAMEPAD_DPAD_DOWN;
+        if (g.sThumbLX > 16000) b |= XINPUT_GAMEPAD_DPAD_RIGHT;
+        if (g.sThumbLX < -16000) b |= XINPUT_GAMEPAD_DPAD_LEFT;
     }
     static NavState s;
-    if (!ok) { s.prev = 0; return; }
-    const XINPUT_GAMEPAD& g = st.Gamepad;
-    WORD b = g.wButtons;
-    if (g.sThumbLY > 16000) b |= XINPUT_GAMEPAD_DPAD_UP;
-    if (g.sThumbLY < -16000) b |= XINPUT_GAMEPAD_DPAD_DOWN;
-    if (g.sThumbLX > 16000) b |= XINPUT_GAMEPAD_DPAD_RIGHT;
-    if (g.sThumbLX < -16000) b |= XINPUT_GAMEPAD_DPAD_LEFT;
     Nav(s, b, "controller");
 }
 
