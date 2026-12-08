@@ -32,15 +32,27 @@ static void (*g_toggle)(const char*);
 struct NavState {
     WORD prev = 0;
     DWORD held[4] = {}, heldSince[4] = {}, lastRepeat[4] = {};
+    bool swapArmed = false;
 };
+
+// Shoulder swap button (an XInput bit, 0 = off). It acts on release, and only for a tap that was
+// not part of the L3 + R3 panel chord, so R3 or L3 can be used. While set, the game never sees
+// the button (StripSwap), so the press doesn't also do whatever the game maps to it.
+static volatile WORD g_swapButton;
 
 static void Nav(NavState& s, WORD b, const char* via) {
     HWND fg = GetForegroundWindow();
-    if (fg != g_game && fg != g_panel) { s.prev = b; return; }
+    WORD sw = g_swapButton;
+    if (fg != g_game && fg != g_panel) { s.prev = b, s.swapArmed = false; return; }
     DWORD now = GetTickCount();
-    WORD pressed = b & ~s.prev;
+    WORD pressed = b & ~s.prev, released = s.prev & ~b;
     s.prev = b;
     const WORD chord = XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB;
+    if (sw) {
+        if ((b & chord) == chord || *g_block) s.swapArmed = false;
+        else if (pressed & sw) s.swapArmed = true;
+        if ((released & sw) && s.swapArmed) s.swapArmed = false, cam::RequestSwap();
+    }
     if ((b & chord) == chord && (pressed & chord)) { g_toggle(via); return; }
     if (!*g_block) return;
     auto key = [&](UINT vk) {
@@ -66,6 +78,7 @@ static DWORD(WINAPI* oXInputGetState)(DWORD, XINPUT_STATE*);
 static DWORD WINAPI hkXInputGetState(DWORD i, XINPUT_STATE* s) {
     DWORD r = oXInputGetState(i, s);
     if (r == ERROR_SUCCESS && g_block && *g_block && s) memset(&s->Gamepad, 0, sizeof s->Gamepad);
+    else if (r == ERROR_SUCCESS && s) s->Gamepad.wButtons &= ~g_swapButton;
     return r;
 }
 
@@ -193,6 +206,7 @@ static void OnReport(BYTE* r, DWORD n) {
     if (d[8] & 0x02) b |= XINPUT_GAMEPAD_RIGHT_SHOULDER;
     if (d[8] & 0x40) b |= XINPUT_GAMEPAD_LEFT_THUMB;
     if (d[8] & 0x80) b |= XINPUT_GAMEPAD_RIGHT_THUMB;
+    if (d[8] & 0x10) b |= XINPUT_GAMEPAD_BACK;  // Create
     if (d[1] < 40) b |= XINPUT_GAMEPAD_DPAD_UP;
     if (d[1] > 215) b |= XINPUT_GAMEPAD_DPAD_DOWN;
     if (d[0] < 40) b |= XINPUT_GAMEPAD_DPAD_LEFT;
@@ -200,7 +214,10 @@ static void OnReport(BYTE* r, DWORD n) {
     static NavState s;
     Nav(s, b, "DualSense");
     bool both = (d[8] & 0xC0) == 0xC0;
-    if (!*g_block && !both) return;
+    WORD sw = g_swapButton;
+    BYTE swBits = (sw & XINPUT_GAMEPAD_RIGHT_THUMB ? 0x80 : 0) | (sw & XINPUT_GAMEPAD_LEFT_THUMB ? 0x40 : 0) |
+                  (sw & XINPUT_GAMEPAD_BACK ? 0x10 : 0);  // R3, L3, Create
+    if (!*g_block && !both && !(d[8] & swBits)) return;
     if (*g_block) {  // the game sees an idle pad
         d[0] = d[1] = d[2] = d[3] = 0x80;
         d[4] = d[5] = 0;
@@ -208,7 +225,8 @@ static void OnReport(BYTE* r, DWORD n) {
         d[8] = 0;
         d[9] &= ~0x03;
     } else {
-        d[8] &= ~0xC0;  // the L3 + R3 chord opens the panel, not whatever the game does with it
+        if (both) d[8] &= ~0xC0;  // the L3 + R3 chord opens the panel, not whatever the game does with it
+        d[8] &= ~swBits;          // the shoulder swap button is ours
     }
     if (bt) {
         static const BYTE seed = 0xA1;

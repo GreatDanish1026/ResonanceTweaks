@@ -11,6 +11,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <windowsx.h>
+#include <xinput.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -369,6 +370,16 @@ static void BuildOptions() {
         o.hook = true;
         g_opts.push_back(o);
     }
+    {
+        Option o{6, L"ShoulderSwapButton", L"Shoulder swap button",
+                 L"The same swap from an Xbox controller or DualSense: tap the button. The game no longer sees that button "
+                 L"while this is set. L3 and R3 still open the panel together. View is Create on a DualSense.",
+                 kChoice, tInt, {}};
+        o.names = {L"Off", L"R3", L"L3", L"View"};
+        o.values = {0, XINPUT_GAMEPAD_RIGHT_THUMB, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_BACK};
+        o.hook = true;
+        g_opts.push_back(o);
+    }
 
     // Every plain settings-struct option also goes into the game's settings entry (WriteBoth).
     for (auto& o : g_opts) o.entry = !o.reload && !o.restart && !o.preset && !o.mgr && !o.action && !o.hook;
@@ -522,6 +533,9 @@ static void ApplyOption(Option& o) {
         } else if (!wcscmp(o.key, L"ShoulderSwapKey")) {
             o.native = 0.0f;
             cam::g_swapKey = o.set ? (int)o.value : 0;
+        } else if (!wcscmp(o.key, L"ShoulderSwapButton")) {
+            o.native = 0.0f;
+            pad::g_swapButton = o.set ? (WORD)o.value : 0;
         } else if (!wcsncmp(o.key, L"Camera", 6)) {  // CameraDistance / CameraShoulder / CameraHeight
             o.native = 0.0f;
             float v = o.set ? o.value : 0.0f;
