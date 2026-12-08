@@ -17,6 +17,8 @@ settings file, for Ray Reconstruction (see below).
      Leave them out if you won't use Ray Reconstruction.
 3. Start the game and press **F1**.
 
+On the title screen and main menu, `ResonanceTweaks` and its version show under the game's own version number, so you can see at a glance that the add-on loaded.
+
 Don't run it together with another settings ASI that also uses F1.
 
 ## The panel

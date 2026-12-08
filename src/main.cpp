@@ -519,6 +519,7 @@ static wchar_t g_ini[MAX_PATH];
 #include "camera.h"
 #include "gamepad.h"
 #include "fog.h"
+#include "badge.h"
 
 static void ApplyOption(Option& o) {
     if (o.reload || o.action) return;  // ApplyReload / buttons
@@ -1202,6 +1203,7 @@ static LRESULT CALLBACK PanelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 prev = f1;
                 if (!g_open && fg == g_game) cam::PollSwapKey(oGetAsyncKeyState);
                 pad::Poll();
+                badge::Tick(g_open);
                 return 0;
             }
             if (!g_frameHooked && g_settingsValid) {  // Streamline is set up by then
@@ -1263,6 +1265,8 @@ static DWORD WINAPI UiThread(void*) {
     cam::Install();
     pad::Install(&g_open, g_panel, g_game, RequestToggle);
     fog::Install((uint8_t*)GetModuleHandleW(nullptr));
+    badge::Install(g_game);
+    badge::Create(g_self);
     g_gameProc = (WNDPROC)SetWindowLongPtrW(g_game, GWLP_WNDPROC, (LONG_PTR)GameProc);
     if (!g_gameProc) Log("game window subclass failed: %lu", GetLastError());
     Log("panel ready (scale %.2f); F1 opens it", g_dpi);
